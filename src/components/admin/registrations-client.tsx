@@ -49,6 +49,8 @@ import { useAuth } from '@/hooks/use-auth';
 interface RegistrationsClientProps {
 }
 
+const REGISTRATIONS_PER_PAGE = 10;
+
 const monthMap: { [key: string]: number } = {
   "Jan": 0, "Feb": 1, "Mar": 2, "Apr": 3, "May": 4, "Jun": 5, 
   "Jul": 6, "Aug": 7, "Sep": 8, "Oct": 9, "Nov": 10, "Dec": 11
@@ -108,6 +110,7 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
   const [conflictMessage, setConflictMessage] = useState('');
   const [isAssignInspectorOpen, setIsAssignInspectorOpen] = useState(false);
   const [sortOption, setSortOption] = useState<string>("date-desc");
+  const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
     const regQuery = query(collection(db, "registrations"), orderBy("registrationDate", "desc"));
@@ -201,7 +204,16 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
 
   }, [registrations, searchTerm, statusFilters, typeFilters, dateFilter, sortOption, barangayFilters]);
 
+  const totalPages = Math.ceil(filteredData.length / REGISTRATIONS_PER_PAGE);
+  const paginatedData = useMemo(() => {
+    const startIndex = (currentPage - 1) * REGISTRATIONS_PER_PAGE;
+    const endIndex = startIndex + REGISTRATIONS_PER_PAGE;
+    return filteredData.slice(startIndex, endIndex);
+  }, [filteredData, currentPage]);
+
+
   const handleStatusFilterChange = (status: string) => {
+    setCurrentPage(1);
     setStatusFilters((prev) =>
       prev.includes(status)
         ? prev.filter((s) => s !== status)
@@ -210,6 +222,7 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
   };
   
   const handleTypeFilterChange = (type: string) => {
+    setCurrentPage(1);
     setTypeFilters((prev) =>
       prev.includes(type)
         ? prev.filter((t) => t !== type)
@@ -218,6 +231,7 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
   };
   
   const handleBarangayFilterChange = (barangay: string) => {
+    setCurrentPage(1);
     setBarangayFilters((prev) =>
       prev.includes(barangay)
         ? prev.filter((b) => b !== barangay)
@@ -428,6 +442,15 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
     }
   }, [registrations, selectedRegistration?.id]);
 
+  const handlePrevPage = () => {
+    setCurrentPage((prev) => (prev > 1 ? prev - 1 : 1));
+  };
+
+  const handleNextPage = () => {
+    setCurrentPage((prev) => (prev < totalPages ? prev + 1 : totalPages));
+  };
+
+
   return (
     <Dialog open={isAssignInspectorOpen} onOpenChange={setIsAssignInspectorOpen}>
     <AlertDialog open={!!scheduleConflict} onOpenChange={(open) => {
@@ -445,79 +468,84 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
                             <CardTitle>{t("Registrations")}</CardTitle>
                             <CardDescription>{t("Manage and review all fisherfolk registrations.")}</CardDescription>
                         </div>
-                        <div className="relative">
-                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                placeholder={t("Search by Owner or Vessel ID...")}
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                className="pl-8 w-full"
-                            />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                           <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <Button variant="outline" className="gap-1">
-                                        <ListFilter className="h-4 w-4" />
-                                        <span>{t("Status")}</span>
-                                    </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                    <DropdownMenuLabel>{t("Filter by Status")}</DropdownMenuLabel>
-                                    {allStatuses.map(status => (
-                                        <DropdownMenuCheckboxItem
-                                            key={status}
-                                            checked={statusFilters.includes(status)}
-                                            onCheckedChange={() => handleStatusFilterChange(status)}
+                        <div className="space-y-2">
+                             <div className="relative">
+                                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                                <Input
+                                    placeholder={t("Search by Owner or Vessel ID...")}
+                                    value={searchTerm}
+                                    onChange={(e) => {
+                                        setSearchTerm(e.target.value);
+                                        setCurrentPage(1);
+                                    }}
+                                    className="pl-8 w-full"
+                                />
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                               <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button variant="outline" className="gap-1">
+                                            <ListFilter className="h-4 w-4" />
+                                            <span>{t("Status")}</span>
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                        <DropdownMenuLabel>{t("Filter by Status")}</DropdownMenuLabel>
+                                        {allStatuses.map(status => (
+                                            <DropdownMenuCheckboxItem
+                                                key={status}
+                                                checked={statusFilters.includes(status)}
+                                                onCheckedChange={() => handleStatusFilterChange(status)}
+                                            >
+                                                {t(status)}
+                                            </DropdownMenuCheckboxItem>
+                                        ))}
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button variant="outline" className="gap-1">
+                                            <MapPin className="h-4 w-4" />
+                                            <span>{t("Barangay")}</span>
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                        <DropdownMenuLabel>{t("Filter by Barangay")}</DropdownMenuLabel>
+                                        {cantilanBarangays.map(barangay => (
+                                            <DropdownMenuCheckboxItem
+                                                key={barangay}
+                                                checked={barangayFilters.includes(barangay)}
+                                                onCheckedChange={() => handleBarangayFilterChange(barangay)}
+                                            >
+                                                {t(barangay)}
+                                            </DropdownMenuCheckboxItem>
+                                        ))}
+                                        <DropdownMenuSeparator />
+                                         <DropdownMenuCheckboxItem
+                                            key="outside"
+                                            checked={barangayFilters.includes("Outside Cantilan")}
+                                            onCheckedChange={() => handleBarangayFilterChange("Outside Cantilan")}
                                         >
-                                            {t(status)}
+                                            {t("Outside Cantilan")}
                                         </DropdownMenuCheckboxItem>
-                                    ))}
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <Button variant="outline" className="gap-1">
-                                        <MapPin className="h-4 w-4" />
-                                        <span>{t("Barangay")}</span>
-                                    </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                    <DropdownMenuLabel>{t("Filter by Barangay")}</DropdownMenuLabel>
-                                    {cantilanBarangays.map(barangay => (
-                                        <DropdownMenuCheckboxItem
-                                            key={barangay}
-                                            checked={barangayFilters.includes(barangay)}
-                                            onCheckedChange={() => handleBarangayFilterChange(barangay)}
-                                        >
-                                            {t(barangay)}
-                                        </DropdownMenuCheckboxItem>
-                                    ))}
-                                    <DropdownMenuSeparator />
-                                     <DropdownMenuCheckboxItem
-                                        key="outside"
-                                        checked={barangayFilters.includes("Outside Cantilan")}
-                                        onCheckedChange={() => handleBarangayFilterChange("Outside Cantilan")}
-                                    >
-                                        {t("Outside Cantilan")}
-                                    </DropdownMenuCheckboxItem>
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <Button variant="outline" className="gap-1">
-                                        <ArrowUpDown className="h-4 w-4" />
-                                        <span>{t("Arrange by")}</span>
-                                    </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                    <DropdownMenuLabel>{t("Sort by")}</DropdownMenuLabel>
-                                    <DropdownMenuItem onSelect={() => setSortOption('date-desc')}>{t("Date: Newest")}</DropdownMenuItem>
-                                    <DropdownMenuItem onSelect={() => setSortOption('date-asc')}>{t("Date: Oldest")}</DropdownMenuItem>
-                                    <DropdownMenuItem onSelect={() => setSortOption('owner-asc')}>{t("Owner: A-Z")}</DropdownMenuItem>
-                                    <DropdownMenuItem onSelect={() => setSortOption('owner-desc')}>{t("Owner: Z-A")}</DropdownMenuItem>
-                                </DropdownMenuContent>
-                            </DropdownMenu>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button variant="outline" className="gap-1">
+                                            <ArrowUpDown className="h-4 w-4" />
+                                            <span>{t("Arrange by")}</span>
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                        <DropdownMenuLabel>{t("Sort by")}</DropdownMenuLabel>
+                                        <DropdownMenuItem onSelect={() => setSortOption('date-desc')}>{t("Date: Newest")}</DropdownMenuItem>
+                                        <DropdownMenuItem onSelect={() => setSortOption('date-asc')}>{t("Date: Oldest")}</DropdownMenuItem>
+                                        <DropdownMenuItem onSelect={() => setSortOption('owner-asc')}>{t("Owner: A-Z")}</DropdownMenuItem>
+                                        <DropdownMenuItem onSelect={() => setSortOption('owner-desc')}>{t("Owner: Z-A")}</DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            </div>
                         </div>
                     </div>
                 </CardHeader>
@@ -534,8 +562,8 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
                         </TableRow>
                         </TableHeader>
                         <TableBody>
-                        {filteredData.length > 0 ? (
-                            filteredData.map((reg) => {
+                        {paginatedData.length > 0 ? (
+                            paginatedData.map((reg) => {
                                 const scheduledInspection = inspections.find(insp => insp.registrationId === reg.id);
                                 const expiryDate = new Date(reg.expiryDate);
                                 const today = new Date();
@@ -604,11 +632,11 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
                 </CardContent>
                 <CardFooter>
                     <div className="flex justify-between items-center text-sm text-muted-foreground w-full">
-                        <p>{t("Showing 1-")}{filteredData.length < 10 ? filteredData.length : 10}{t(" of ")}{filteredData.length}{t(" records")}</p>
+                        <p>{t("Showing ")}{paginatedData.length}{t(" of ")}{filteredData.length}{t(" records")}</p>
                         <div className="flex items-center gap-2">
-                            <Button variant="outline" size="sm">{'<'}</Button>
-                            <Button variant="outline" size="sm">1</Button>
-                            <Button variant="outline" size="sm">{'>'}</Button>
+                             <Button variant="outline" size="sm" onClick={handlePrevPage} disabled={currentPage === 1}>{'<'}</Button>
+                            <Button variant="outline" size="sm">{currentPage}</Button>
+                            <Button variant="outline" size="sm" onClick={handleNextPage} disabled={currentPage === totalPages}>{'>'}</Button>
                         </div>
                     </div>
                 </CardFooter>
