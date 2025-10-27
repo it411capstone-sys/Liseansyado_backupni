@@ -14,12 +14,12 @@ export default function AdminFeedbacksPage() {
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
         <Tabs defaultValue="feedbacks">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
                 <div>
                     <h2 className="text-3xl font-bold tracking-tight">Messages</h2>
                     <p className="text-muted-foreground">Review feedback, send announcements, and manage user queries.</p>
                 </div>
-                <TabsList>
+                <TabsList className="grid w-full sm:w-auto sm:inline-flex grid-cols-3">
                     <TabsTrigger value="feedbacks">Feedbacks</TabsTrigger>
                     <TabsTrigger value="queries">Queries</TabsTrigger>
                     <TabsTrigger value="announcements">Announcements</TabsTrigger>
