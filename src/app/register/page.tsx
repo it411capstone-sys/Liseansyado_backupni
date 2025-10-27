@@ -72,11 +72,19 @@ function RegisterPageContent() {
         router.push('/login/fisherfolk');
         
       } catch (error: any) {
-        console.error("Error during registration:", error.message);
+        let description = "An unknown error occurred.";
+        if (error.code === 'auth/email-already-in-use') {
+            description = "This email is already in use by another account.";
+        } else if (error.code === 'auth/weak-password') {
+            description = "Password is too weak. Please choose a stronger password.";
+        } else if (error.message) {
+            description = error.message;
+        }
+
         toast({
           variant: "destructive",
           title: "Registration Failed",
-          description: "This email might already be in use.",
+          description: description,
         });
       } finally {
         setIsLoading(false);
@@ -146,6 +154,9 @@ function RegisterPageContent() {
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={isLoading}
               />
+              <p className="text-xs text-muted-foreground">
+                Password must be at least 6 characters and include an uppercase letter, a lowercase letter, a number, and a special character.
+              </p>
             </div>
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

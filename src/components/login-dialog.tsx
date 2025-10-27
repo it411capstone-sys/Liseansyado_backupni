@@ -261,6 +261,11 @@ const FisherfolkLoginView = ({ setView, activeView = 'login' }: { setView: (view
                             {showConfirmPassword ? <EyeOff /> : <Eye />}
                         </Button>
                     </div>
+                    {password ? (
+                        <p className="text-xs text-muted-foreground mt-2">
+                            Password must be at least 6 characters and include an uppercase letter, a lowercase letter, a number, and a special character.
+                        </p>
+                    ) : null}
                     {password && confirmPassword && password !== confirmPassword && (
                         <p className="text-xs text-destructive">Passwords do not match.</p>
                     )}
