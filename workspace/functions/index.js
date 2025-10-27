@@ -1,7 +1,6 @@
 const functions = require("firebase-functions");
 const axios = require("axios");
 const admin = require("firebase-admin");
-const FormData = require("form-data");
 
 // Initialize Firebase Admin SDK
 admin.initializeApp();
@@ -9,7 +8,6 @@ admin.initializeApp();
 // Use environment variables for the API token for better security.
 // To set this, run: firebase functions:config:set sms.api_token="YOUR_IPROG_API_TOKEN"
 const SMS_API_TOKEN = process.env.SMS_API_TOKEN;
-
 const SMS_API_BASE_URL = "https://sms.iprogtech.com/api/v1/sms_messages";
 
 /**
@@ -51,21 +49,24 @@ exports.sendIprogTechSMS = functions.https.onCall(
     }
 
     try {
-      // 2. Construct the request body as multipart/form-data
-      const form = new FormData();
-      form.append("api_token", SMS_API_TOKEN);
-      form.append("phone_number", phoneNumber);
-      form.append("message", message);
+      // 2. Construct the request data object for axios
+      const requestData = {
+        api_token: SMS_API_TOKEN,
+        phone_number: phoneNumber,
+        message: message,
+      };
 
-      functions.logger.log(`Attempting to send SMS to: ${phoneNumber}`);
+      functions.logger.log(`Attempting to send SMS to: ${phoneNumber}`, { data: requestData });
 
-      // 3. Make the POST request to the SMS API with the form data
+      // 3. Make the POST request to the SMS API.
+      // Axios will automatically serialize the object as multipart/form-data
+      // when the header is set.
       const apiResponse = await axios.post(
         SMS_API_BASE_URL,
-        form,
+        requestData,
         {
           headers: {
-            ...form.getHeaders(), // This is crucial for multipart/form-data
+            'Content-Type': 'multipart/form-data',
           },
         }
       );
@@ -83,9 +84,11 @@ exports.sendIprogTechSMS = functions.https.onCall(
       if (axios.isAxiosError(error)) {
         functions.logger.error(
           "Axios Error calling SMS API:",
-          error.message,
-          error.response?.status,
-          error.response?.data
+          {
+            message: error.message,
+            status: error.response?.status,
+            data: error.response?.data
+          }
         );
 
         let errorCode = "unavailable";
