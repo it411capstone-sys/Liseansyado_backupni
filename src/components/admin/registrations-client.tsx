@@ -45,6 +45,7 @@ import { db } from '@/lib/firebase';
 import { collection, onSnapshot, doc, updateDoc, addDoc, getDocs, query, where, orderBy } from "firebase/firestore";
 import { useAuth } from '@/hooks/use-auth';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { ScrollArea } from '../ui/scroll-area';
 
 
 interface RegistrationsClientProps {
@@ -875,7 +876,9 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
             <DialogHeader>
                 <DialogTitle>Registration Details</DialogTitle>
             </DialogHeader>
-            <DetailsPanel reg={selectedRegistration} />
+            <ScrollArea className="max-h-[80vh]">
+              <DetailsPanel reg={selectedRegistration} />
+            </ScrollArea>
         </DialogContent>
       </Dialog>
       <AlertDialog open={!!scheduleConflict} onOpenChange={(open) => {
