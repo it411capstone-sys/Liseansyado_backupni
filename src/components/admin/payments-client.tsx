@@ -444,50 +444,7 @@ export function PaymentsClient({ role }: { role: 'admin' | 'mto' }) {
                                             </DialogHeader>
                                             <ScrollArea className="max-h-[60vh] p-1">
                                                 <div className="p-4 border rounded-lg my-4 space-y-4 bg-muted/30">
-                                                    <div className="flex justify-between items-center text-sm">
-                                                        <span>Date Paid:</span>
-                                                        <span>{payment.date}</span>
-                                                    </div>
-                                                    <div className="flex justify-between items-center text-sm">
-                                                        <span>Paid by:</span>
-                                                        <span>{payment.payerName}</span>
-                                                    </div>
-                                                    <div className="flex justify-between items-center text-sm">
-                                                        <span>Payment For:</span>
-                                                        <span>Registration {payment.registrationId}</span>
-                                                    </div>
-                                                    <div className="flex justify-between items-center text-sm">
-                                                        <span>Method:</span>
-                                                        <span>{payment.paymentMethod}</span>
-                                                    </div>
-                                                    <div className="flex justify-between items-center text-sm">
-                                                        <span>{t("OR Number")}:</span>
-                                                        <span className="font-mono text-xs">{payment.referenceNumber}</span>
-                                                    </div>
-                                                    <Separator />
-                                                     {inspections.find(i => i.registrationId === payment.registrationId)?.feeSummary && (
-                                                        <div>
-                                                            <h4 className="font-medium text-sm mb-2">{t("Fee Breakdown")}</h4>
-                                                            <div className="space-y-1">
-                                                                {inspections.find(i => i.registrationId === payment.registrationId)!.feeSummary!.items.map(item => (
-                                                                    <div key={item.item} className="flex justify-between items-center text-sm">
-                                                                        <span>
-                                                                            {item.item}
-                                                                            {item.hasQuantity && item.quantity > 1 && (
-                                                                                <span className="text-muted-foreground text-xs ml-2"> (x{item.quantity})</span>
-                                                                            )}
-                                                                        </span>
-                                                                        <span>Php {(item.fee * item.quantity).toFixed(2)}</span>
-                                                                    </div>
-                                                                ))}
-                                                            </div>
-                                                            <Separator className="my-2"/>
-                                                        </div>
-                                                    )}
-                                                    <div className="flex justify-between items-center font-bold text-lg">
-                                                        <span>Total Amount:</span>
-                                                        <span>₱{payment.amount.toFixed(2)}</span>
-                                                    </div>
+                                                     {/* E-Receipt Content */}
                                                 </div>
                                             </ScrollArea>
                                         </DialogContent>
@@ -520,45 +477,29 @@ export function PaymentsClient({ role }: { role: 'admin' | 'mto' }) {
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-4 text-sm">
-                    <Dialog>
-                        <DialogTrigger asChild>
-                            {selectedInspection?.feeSummary && (
-                                <Button variant="outline" className="w-full">
-                                    View Fee Details
-                                </Button>
-                            )}
-                        </DialogTrigger>
-                        <DialogContent>
-                        {selectedInspection?.feeSummary && (
-                            <>
-                            <DialogHeader>
-                                <DialogTitle>Fee Details</DialogTitle>
-                                <DialogDescription>For Registration: {selectedPayment.registrationId}</DialogDescription>
-                            </DialogHeader>
-                            <ScrollArea className="max-h-[60vh]">
-                                <div className="p-4 border rounded-lg my-4 space-y-2 bg-muted/30">
-                                    {selectedInspection.feeSummary.items.map(item => (
-                                        <div key={item.item} className="flex justify-between items-center text-sm">
-                                            <span>
-                                                {item.item}
-                                                {item.hasQuantity && item.quantity > 1 && (
-                                                    <span className="text-muted-foreground text-xs ml-2"> (x{item.quantity})</span>
-                                                )}
-                                            </span>
-                                            <span>Php {(item.fee * item.quantity).toFixed(2)}</span>
-                                        </div>
-                                    ))}
-                                    <Separator className="my-2" />
-                                    <div className="flex justify-between items-center font-bold">
-                                        <span>TOTAL</span>
-                                        <span>Php {selectedInspection.feeSummary.total.toFixed(2)}</span>
-                                    </div>
-                                </div>
-                            </ScrollArea>
-                            </>
-                        )}
-                        </DialogContent>
-                    </Dialog>
+                    {selectedInspection?.feeSummary && (
+                      <div>
+                          <h4 className="font-medium mb-2 text-foreground">Fee Details</h4>
+                          <div className="p-4 border rounded-lg space-y-2 bg-muted/30">
+                              {selectedInspection.feeSummary.items.map(item => (
+                                  <div key={item.item} className="flex justify-between items-center text-sm">
+                                      <span>
+                                          {item.item}
+                                          {item.hasQuantity && item.quantity > 1 && (
+                                              <span className="text-muted-foreground text-xs ml-2"> (x{item.quantity})</span>
+                                          )}
+                                      </span>
+                                      <span>Php {(item.fee * item.quantity).toFixed(2)}</span>
+                                  </div>
+                              ))}
+                              <Separator className="my-2" />
+                              <div className="flex justify-between items-center font-bold">
+                                  <span>TOTAL</span>
+                                  <span>Php {selectedInspection.feeSummary.total.toFixed(2)}</span>
+                              </div>
+                          </div>
+                      </div>
+                    )}
                     <Separator />
                     <div className="flex justify-between items-center">
                       <span className="text-muted-foreground">{t("Amount")}</span>
@@ -735,5 +676,3 @@ export function PaymentsClient({ role }: { role: 'admin' | 'mto' }) {
     </div>
   );
 }
-
-    
