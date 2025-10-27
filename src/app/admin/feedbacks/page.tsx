@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useTranslation } from '@/contexts/language-context';
 import { ContactMessagesClient } from '@/components/admin/contact-messages-client';
+import { AnnouncementsClient } from '@/components/admin/announcements-client';
 
 export default function AdminFeedbacksPage() {
   const { t } = useTranslation();
@@ -16,11 +17,12 @@ export default function AdminFeedbacksPage() {
             <div className="flex items-center justify-between">
                 <div>
                     <h2 className="text-3xl font-bold tracking-tight">Messages</h2>
-                    <p className="text-muted-foreground">Review feedback and queries from users.</p>
+                    <p className="text-muted-foreground">Review feedback, send announcements, and manage user queries.</p>
                 </div>
                 <TabsList>
                     <TabsTrigger value="feedbacks">Feedbacks</TabsTrigger>
                     <TabsTrigger value="queries">Queries</TabsTrigger>
+                    <TabsTrigger value="announcements">Announcements</TabsTrigger>
                 </TabsList>
             </div>
             <TabsContent value="feedbacks">
@@ -28,6 +30,9 @@ export default function AdminFeedbacksPage() {
             </TabsContent>
             <TabsContent value="queries">
                 <ContactMessagesClient />
+            </TabsContent>
+            <TabsContent value="announcements">
+                <AnnouncementsClient />
             </TabsContent>
         </Tabs>
     </div>
