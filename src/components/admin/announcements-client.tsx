@@ -149,7 +149,7 @@ export function AnnouncementsClient() {
 
 
     return (
-        <Dialog onOpenChange={(isOpen) => !isOpen && setViewingRecipients(null)}>
+        <Dialog onOpenChange={(isOpen) => { if (!isOpen) setViewingRecipients(null); }}>
             <div className="space-y-6 p-4">
                 <div className="grid md:grid-cols-2 gap-6">
                     <Card>
