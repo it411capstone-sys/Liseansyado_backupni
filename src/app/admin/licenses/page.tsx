@@ -4,10 +4,10 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useTranslation } from "@/contexts/language-context";
 import { Button } from "@/components/ui/button";
-import { Search, ListFilter, ArrowUpDown, Eye, Award, QrCode, Printer, ExternalLink, MapPin } from "lucide-react";
+import { Search, ListFilter, ArrowUpDown, Eye, Award, QrCode, Printer, ExternalLink, MapPin, MoreHorizontal, ShieldX } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useState, useMemo, useRef } from "react";
-import { collection, onSnapshot, doc, setDoc, query, where, orderBy, getDocs, addDoc } from "firebase/firestore";
+import { collection, onSnapshot, doc, setDoc, query, where, orderBy, getDocs, addDoc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { License, Registration, Payment, AuditLogAction } from "@/lib/types";
 import { LicenseTemplate } from "@/components/admin/license-template";
@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
@@ -237,7 +238,7 @@ export default function AdminLicensesPage() {
     const filteredLicenses = useMemo(() => {
         let filtered = licenses.map(license => {
             const isExpired = isBefore(new Date(license.expiryDate), new Date());
-            const currentStatus = isExpired ? 'Expired' : license.status;
+            const currentStatus = license.status === 'Revoked' ? 'Revoked' : isExpired ? 'Expired' : 'Active';
             return { ...license, status: currentStatus };
         }).filter(license => {
             const searchLower = searchTerm.toLowerCase();
@@ -356,6 +357,25 @@ export default function AdminLicensesPage() {
             toast({ variant: "destructive", title: "Issuing Failed", description: "Could not create the license document." });
         } finally {
             setIsIssuing(false);
+        }
+    };
+    
+    const handleRevokeLicense = async (license: License) => {
+        if (!user || !userData) {
+            toast({ variant: "destructive", title: "Authentication Error" });
+            return;
+        }
+        try {
+            const licenseRef = doc(db, "licenses", license.id);
+            await updateDoc(licenseRef, { status: 'Revoked' });
+            await createAuditLog(user.uid, userData.displayName, 'ADMIN_LICENSE_REVOKED', license.id);
+            toast({
+                title: "License Revoked",
+                description: `License ${license.id} has been revoked.`,
+            });
+        } catch (error) {
+            console.error("Error revoking license: ", error);
+            toast({ variant: "destructive", title: "Error", description: "Could not revoke the license." });
         }
     };
 
@@ -509,20 +529,50 @@ export default function AdminLicensesPage() {
                                             <Badge variant={getStatusBadgeVariant(license.status)}>{t(license.status)}</Badge>
                                         </TableCell>
                                         <TableCell className="text-right">
-                                            <div className="flex gap-2 justify-end">
-                                                <DialogTrigger asChild>
-                                                    <Button variant="outline" size="icon" onClick={() => setSelectedLicenseForView(license)}>
-                                                        <Eye className="h-4 w-4"/>
-                                                        <span className="sr-only">View</span>
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                                                        <MoreHorizontal className="h-4 w-4" />
                                                     </Button>
-                                                </DialogTrigger>
-                                                <DialogTrigger asChild>
-                                                    <Button variant="outline" size="icon" onClick={() => setSelectedLicenseForQr(license)}>
-                                                        <QrCode className="h-4 w-4"/>
-                                                        <span className="sr-only">View QR</span>
-                                                    </Button>
-                                                </DialogTrigger>
-                                            </div>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent align="end">
+                                                    <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                                    <DialogTrigger asChild>
+                                                        <DropdownMenuItem onSelect={() => setSelectedLicenseForView(license)}>
+                                                            <Eye className="mr-2 h-4 w-4" /> View License
+                                                        </DropdownMenuItem>
+                                                    </DialogTrigger>
+                                                    <DialogTrigger asChild>
+                                                        <DropdownMenuItem onSelect={() => setSelectedLicenseForQr(license)}>
+                                                            <QrCode className="mr-2 h-4 w-4" /> View QR
+                                                        </DropdownMenuItem>
+                                                    </DialogTrigger>
+                                                    <DropdownMenuSeparator />
+                                                    <AlertDialog>
+                                                        <AlertDialogTrigger asChild>
+                                                            <DropdownMenuItem
+                                                                className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                                                                onSelect={(e) => e.preventDefault()}
+                                                                disabled={license.status === 'Revoked'}
+                                                            >
+                                                                <ShieldX className="mr-2 h-4 w-4" /> Revoke
+                                                            </DropdownMenuItem>
+                                                        </AlertDialogTrigger>
+                                                        <AlertDialogContent>
+                                                            <AlertDialogHeader>
+                                                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                                <AlertDialogDescription>
+                                                                    This will permanently revoke license <span className="font-mono font-bold">{license.id}</span>. This action cannot be undone.
+                                                                </AlertDialogDescription>
+                                                            </AlertDialogHeader>
+                                                            <AlertDialogFooter>
+                                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                                <AlertDialogAction onClick={() => handleRevokeLicense(license)}>Revoke</AlertDialogAction>
+                                                            </AlertDialogFooter>
+                                                        </AlertDialogContent>
+                                                    </AlertDialog>
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
                                         </TableCell>
                                     </TableRow>
                                 ))}
@@ -583,4 +633,3 @@ export default function AdminLicensesPage() {
     </Dialog>
   );
 }
-
