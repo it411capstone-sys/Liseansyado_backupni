@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { type Checklist, type Inspection, type FeeSummary, Payment, Registration, AuditLogAction } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
-import { MoreHorizontal, Upload, X, QrCode, Bell, Receipt, ArrowLeft, ListFilter, ArrowUpDown, MapPin } from "lucide-react";
+import { MoreHorizontal, Upload, X, QrCode, Bell, Receipt, ArrowLeft, ListFilter, ArrowUpDown, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu";
 import { useTranslation } from "@/contexts/language-context";
@@ -87,10 +87,11 @@ const feeCategories = {
     ],
 };
 
-const cantilanBarangays = [
-    "Bugsukan", "Buntalid", "Cabangahan", "Cabas-an", "Calagdaan", "Consuelo",
-    "General Island", "Linintian", "Lobo", "Magasang", "Magosilom", "Pag-antayan",
-    "Palasao", "Parang", "San Pedro", "Tapi", "Tigabong"
+const inspectorsList = [
+    { name: 'Inspector Dela Cruz', id: 'insp-001' },
+    { name: 'Inspector Reyes', id: 'insp-002' },
+    { name: 'Inspector Santos', id: 'insp-003' },
+    { name: 'Not Assigned', id: 'unassigned' },
 ];
 
 const createAuditLog = async (userId: string, userName: string, action: AuditLogAction, targetId: string, details?: any) => {
@@ -140,7 +141,7 @@ function AdminInspectionsPageContent() {
     const [feeView, setFeeView] = useState<'selection' | 'summary'>('selection');
 
     const [statusFilters, setStatusFilters] = useState<string[]>([]);
-    const [barangayFilters, setBarangayFilters] = useState<string[]>([]);
+    const [inspectorFilters, setInspectorFilters] = useState<string[]>([]);
     const [sortOption, setSortOption] = useState<string>("date-desc");
 
     useEffect(() => {
@@ -412,23 +413,8 @@ function AdminInspectionsPageContent() {
             filtered = filtered.filter(insp => statusFilters.includes(insp.status));
         }
 
-        const regIdToAddress: Record<string, string> = allRegistrations.reduce((acc, reg) => {
-            acc[reg.id] = reg.address;
-            return acc;
-        }, {} as Record<string, string>);
-
-        if (barangayFilters.length > 0) {
-            filtered = filtered.filter(insp => {
-                const address = regIdToAddress[insp.registrationId];
-                if (!address) return false;
-
-                return barangayFilters.some(barangay => {
-                    if (barangay === 'Outside Cantilan') {
-                        return !cantilanBarangays.some(cb => address.includes(cb));
-                    }
-                    return address.includes(barangay);
-                });
-            });
+        if (inspectorFilters.length > 0) {
+            filtered = filtered.filter(insp => inspectorFilters.includes(insp.inspector));
         }
 
         return filtered.sort((a, b) => {
@@ -445,7 +431,7 @@ function AdminInspectionsPageContent() {
                     return new Date(b.scheduledDate).getTime() - new Date(a.scheduledDate).getTime();
             }
         });
-    }, [inspections, statusFilters, sortOption, allRegistrations, barangayFilters]);
+    }, [inspections, statusFilters, sortOption, inspectorFilters]);
 
     const handleStatusFilterChange = (status: string) => {
         setStatusFilters((prev) =>
@@ -455,11 +441,11 @@ function AdminInspectionsPageContent() {
         );
     };
 
-    const handleBarangayFilterChange = (barangay: string) => {
-        setBarangayFilters((prev) =>
-          prev.includes(barangay)
-            ? prev.filter((b) => b !== barangay)
-            : [...prev, barangay]
+    const handleInspectorFilterChange = (inspector: string) => {
+        setInspectorFilters((prev) =>
+          prev.includes(inspector)
+            ? prev.filter((b) => b !== inspector)
+            : [...prev, inspector]
         );
     };
 
@@ -552,29 +538,21 @@ function AdminInspectionsPageContent() {
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                     <Button variant="outline" className="gap-1">
-                                        <MapPin className="h-4 w-4" />
-                                        <span>{t("Barangay")}</span>
+                                        <User className="h-4 w-4" />
+                                        <span>{t("Inspector")}</span>
                                     </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                    <DropdownMenuLabel>{t("Filter by Barangay")}</DropdownMenuLabel>
-                                    {cantilanBarangays.map(barangay => (
+                                    <DropdownMenuLabel>{t("Filter by Inspector")}</DropdownMenuLabel>
+                                    {inspectorsList.map(inspector => (
                                         <DropdownMenuCheckboxItem
-                                            key={barangay}
-                                            checked={barangayFilters.includes(barangay)}
-                                            onCheckedChange={() => handleBarangayFilterChange(barangay)}
+                                            key={inspector.id}
+                                            checked={inspectorFilters.includes(inspector.name)}
+                                            onCheckedChange={() => handleInspectorFilterChange(inspector.name)}
                                         >
-                                            {t(barangay)}
+                                            {t(inspector.name)}
                                         </DropdownMenuCheckboxItem>
                                     ))}
-                                    <DropdownMenuSeparator />
-                                     <DropdownMenuCheckboxItem
-                                        key="outside"
-                                        checked={barangayFilters.includes("Outside Cantilan")}
-                                        onCheckedChange={() => handleBarangayFilterChange("Outside Cantilan")}
-                                    >
-                                        {t("Outside Cantilan")}
-                                    </DropdownMenuCheckboxItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
                             <DropdownMenu>
