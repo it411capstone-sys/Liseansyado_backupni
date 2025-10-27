@@ -90,14 +90,12 @@ export function AnnouncementsClient() {
     const selectedCount = Object.values(selectedFisherfolk).filter(Boolean).length;
     const isAllSelected = filteredFisherfolk.length > 0 && selectedCount === filteredFisherfolk.length;
 
-    // THE CORRECTED FUNCTION CONTAINING THE API CALL
     const handleSendAnnouncement = async () => {
         if (!message) {
             toast({ variant: 'destructive', title: 'Message is empty', description: 'Please write a message to send.' });
             return;
         }
 
-        // CRITICAL CHECK: Ensure authentication token is ready before proceeding
         if (!isAuthReady) {
              toast({ variant: 'destructive', title: 'Preparing', description: 'Please wait for authentication to complete.' });
              return;
@@ -106,49 +104,32 @@ export function AnnouncementsClient() {
         setIsLoading(true);
 
         const functions = getFunctions(db.app);
-        const sendSmsMessage = httpsCallable(functions, 'sendSms'); 
+        const sendSmsMessage = httpsCallable(functions, 'sendIprogTechSMS'); 
 
-        // 1. Get recipients currently selected in the UI
         const selectedRecipients = fisherfolk.filter(f => selectedFisherfolk[f.uid]);
 
-        // 2. Prepare promises and clean/validate phone numbers *before* the call
         const promises = selectedRecipients.map(recipient => {
             const rawPhoneNumber = recipient.contact;
-
-            // Remove all non-digit characters (including spaces, dashes, parentheses)
             let cleanedPhoneNumber = rawPhoneNumber ? rawPhoneNumber.replace(/\D/g, '') : '';
             
-            // Check if the cleaned number is valid
-            if (!cleanedPhoneNumber || cleanedPhoneNumber.length < 10) { // Checking for a minimum length like 10 (e.g., 9171234567)
+            if (!cleanedPhoneNumber || cleanedPhoneNumber.length < 10) {
                 return Promise.reject(new Error(`Invalid/Missing contact for ${recipient.displayName}`));
             }
 
-            // --- START OF NEW PHONE NUMBER FORMATTING LOGIC ---
-            
-            // Scenario 1: Starts with '09' (Local format e.g., 09171234567)
             if (cleanedPhoneNumber.startsWith('09') && cleanedPhoneNumber.length === 11) {
-                // Convert 09xxxxxxxxxx to 639xxxxxxxxxx
                 cleanedPhoneNumber = '63' + cleanedPhoneNumber.substring(1); 
             }
-            // Scenario 2: Starts with '9' and is 10 digits long (Local short format e.g., 9171234567)
             else if (cleanedPhoneNumber.startsWith('9') && cleanedPhoneNumber.length === 10) {
-                // Convert 9xxxxxxxxxx to 639xxxxxxxxxx
                 cleanedPhoneNumber = '63' + cleanedPhoneNumber;
             }
-            // Scenario 3: Starts with '63' and is 12 digits long (Already international e.g., 639171234567)
-            // No change needed
             
-            // --- END OF NEW PHONE NUMBER FORMATTING LOGIC ---
-
-            // Final check on length for standard format (63 + 10 digits = 12 total)
             if (cleanedPhoneNumber.length !== 12 || !cleanedPhoneNumber.startsWith('63')) {
                 return Promise.reject(new Error(`Formatted number is invalid: ${cleanedPhoneNumber} for ${recipient.displayName}`));
             }
             
-            // 3. Make the actual Cloud Function call
             return sendSmsMessage({ 
-                text: message, // Message goes to 'text'
-                to: cleanedPhoneNumber // Phone number goes to 'to'
+                message: message, 
+                phoneNumber: cleanedPhoneNumber 
             });
         });
 
@@ -180,7 +161,6 @@ export function AnnouncementsClient() {
     };
 
 
-    // START OF JSX RETURN BLOCK (Where the fields and buttons are)
     return (
         <div className="grid md:grid-cols-2 gap-6 p-4">
             <Card>
@@ -191,7 +171,6 @@ export function AnnouncementsClient() {
                 <CardContent className="space-y-6">
                     <div className="grid w-full gap-1.5">
                         <Label htmlFor="message">Message</Label>
-                        {/* 🛑 TEXT FIELD (Textarea) */}
                         <Textarea 
                             placeholder="Type your announcement here (max 160 characters)..." 
                             id="message" 
@@ -204,7 +183,6 @@ export function AnnouncementsClient() {
                             {message.length} / 160 characters
                         </p>
                     </div>
-                    {/* 🛑 SEND BUTTON */}
                     <Button 
                         onClick={handleSendAnnouncement} 
                         disabled={isLoading || selectedCount === 0 || !message || !isAuthReady} 
@@ -257,7 +235,6 @@ export function AnnouncementsClient() {
                                         <Label htmlFor={f.uid} className="cursor-pointer font-medium text-base">
                                             {f.displayName}
                                         </Label>
-                                        {/* 🛑 CONTACT NUMBER DISPLAY FIELD */}
                                         <p className="text-xs text-muted-foreground">{f.contact}</p>
                                     </div>
                                 </div>
