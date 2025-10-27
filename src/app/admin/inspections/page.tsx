@@ -505,8 +505,8 @@ function AdminInspectionsPageContent() {
     <Dialog>
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
       
-      <div className="grid gap-6 md:grid-cols-3">
-        <div className="md:col-span-2">
+      <div className="grid md:grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="order-2 lg:order-1 lg:col-span-2">
             <Card>
                 <CardHeader>
                     <div className="space-y-4">
@@ -627,7 +627,7 @@ function AdminInspectionsPageContent() {
                 </CardContent>
             </Card>
         </div>
-        <div className="space-y-6">
+        <div className="order-1 lg:order-2 space-y-6">
             <Card>
                 <CardHeader>
                     <CardTitle>{t("Inspection Form")}</CardTitle>
@@ -979,4 +979,5 @@ export default function AdminInspectionsPage() {
         </Suspense>
     );
 }
+
 
