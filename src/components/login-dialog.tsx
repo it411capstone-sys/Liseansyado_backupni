@@ -144,10 +144,14 @@ const FisherfolkLoginView = ({ setView, activeView = 'login' }: { setView: (view
             setView('fisherfolk-login');
 
         } catch (error: any) {
+            let description = t("This email might already be in use. Please try another.");
+            if (error.code === 'auth/password-does-not-meet-requirements') {
+                description = "Firebase: Missing password requirements: (auth/password-does-not-meet-requirements).";
+            }
             toast({
                 variant: "destructive",
                 title: t("Registration Failed"),
-                description: t("This email might already be in use. Please try another."),
+                description: description,
             });
         } finally {
             setIsLoading(false);
@@ -261,14 +265,12 @@ const FisherfolkLoginView = ({ setView, activeView = 'login' }: { setView: (view
                             {showConfirmPassword ? <EyeOff /> : <Eye />}
                         </Button>
                     </div>
-                    {password ? (
-                        <p className="text-xs text-muted-foreground mt-2">
-                            Password must be at least 6 characters and include an uppercase letter, a lowercase letter, a number, and a special character.
-                        </p>
-                    ) : null}
                     {password && confirmPassword && password !== confirmPassword && (
                         <p className="text-xs text-destructive">Passwords do not match.</p>
                     )}
+                    <p className="text-xs text-muted-foreground mt-2">
+                        Password must be at least 6 characters and include an uppercase letter, a lowercase letter, a number, and a special character.
+                    </p>
                 </div>
             )}
             <Button 

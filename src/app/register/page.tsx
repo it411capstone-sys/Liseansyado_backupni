@@ -77,6 +77,8 @@ function RegisterPageContent() {
             description = "This email is already in use by another account.";
         } else if (error.code === 'auth/weak-password') {
             description = "Password is too weak. Please choose a stronger password.";
+        } else if (error.code === 'auth/password-does-not-meet-requirements') {
+            description = "Firebase: Missing password requirements: (auth/password-does-not-meet-requirements).";
         } else if (error.message) {
             description = error.message;
         }
