@@ -16,6 +16,7 @@ import { Fisherfolk } from '@/lib/types';
 import { Loader2, Send, Search, Mail, History } from 'lucide-react';
 import { Separator } from '../ui/separator';
 import { formatDistanceToNow } from 'date-fns';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../ui/dialog';
 
 interface Announcement {
     id: string;
@@ -23,6 +24,7 @@ interface Announcement {
     message: string;
     recipientCount: number;
     sentAt: string;
+    recipients: string[];
 }
 
 export function AnnouncementsClient() {
@@ -35,6 +37,7 @@ export function AnnouncementsClient() {
     const [searchTerm, setSearchTerm] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [sentAnnouncements, setSentAnnouncements] = useState<Announcement[]>([]);
+    const [viewingRecipients, setViewingRecipients] = useState<string[] | null>(null);
 
     useEffect(() => {
         const qFisherfolk = query(collection(db, "fisherfolk"));
@@ -119,6 +122,7 @@ export function AnnouncementsClient() {
                 subject: subject,
                 message: message,
                 recipientCount: recipients.length,
+                recipients: recipients,
                 sentAt: sentAt,
             });
 
@@ -145,135 +149,161 @@ export function AnnouncementsClient() {
 
 
     return (
-        <div className="space-y-6 p-4">
-            <div className="grid md:grid-cols-2 gap-6">
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Compose Announcement</CardTitle>
-                        <CardDescription>Write your message and it will be sent via email to the selected recipients.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-6">
-                        <div className="grid w-full gap-1.5">
-                            <Label htmlFor="subject">Subject</Label>
-                            <Input
-                               id="subject"
-                               placeholder="Enter the email subject..."
-                               value={subject}
-                               onChange={(e) => setSubject(e.target.value)}
-                            />
-                        </div>
-                        <div className="grid w-full gap-1.5">
-                            <Label htmlFor="message">Message</Label>
-                            <Textarea 
-                                placeholder="Type your announcement here..." 
-                                id="message" 
-                                value={message}
-                                onChange={(e) => setMessage(e.target.value)}
-                                className="min-h-[150px]"
-                            />
-                        </div>
-                        <Button 
-                            onClick={handleSendAnnouncement} 
-                            disabled={isLoading || selectedCount === 0 || !message || !subject} 
-                            className="w-full"
-                        >
-                            {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mail className="mr-2 h-4 w-4" />}
-                            {`Send to ${selectedCount} ${selectedCount === 1 ? 'Recipient' : 'Recipients'}`}
-                        </Button>
-                    </CardContent>
-                </Card>
+        <Dialog onOpenChange={(isOpen) => !isOpen && setViewingRecipients(null)}>
+            <div className="space-y-6 p-4">
+                <div className="grid md:grid-cols-2 gap-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Compose Announcement</CardTitle>
+                            <CardDescription>Write your message and it will be sent via email to the selected recipients.</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-6">
+                            <div className="grid w-full gap-1.5">
+                                <Label htmlFor="subject">Subject</Label>
+                                <Input
+                                id="subject"
+                                placeholder="Enter the email subject..."
+                                value={subject}
+                                onChange={(e) => setSubject(e.target.value)}
+                                />
+                            </div>
+                            <div className="grid w-full gap-1.5">
+                                <Label htmlFor="message">Message</Label>
+                                <Textarea 
+                                    placeholder="Type your announcement here..." 
+                                    id="message" 
+                                    value={message}
+                                    onChange={(e) => setMessage(e.target.value)}
+                                    className="min-h-[150px]"
+                                />
+                            </div>
+                            <Button 
+                                onClick={handleSendAnnouncement} 
+                                disabled={isLoading || selectedCount === 0 || !message || !subject} 
+                                className="w-full"
+                            >
+                                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mail className="mr-2 h-4 w-4" />}
+                                {`Send to ${selectedCount} ${selectedCount === 1 ? 'Recipient' : 'Recipients'}`}
+                            </Button>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Select Recipients</CardTitle>
+                            <CardDescription>Choose which fisherfolk will receive the announcement.</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="relative">
+                                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                                <Input 
+                                    placeholder="Search for a fisherfolk..."
+                                    className="pl-8"
+                                    value={searchTerm}
+                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                />
+                            </div>
+                            <Separator />
+                            <div className="flex items-center space-x-2 p-2">
+                                <Checkbox 
+                                    id="select-all" 
+                                    checked={isAllSelected}
+                                    onCheckedChange={handleSelectAll}
+                                />
+                                <Label htmlFor="select-all" className="font-semibold cursor-pointer">
+                                    Select All ({selectedCount} / {filteredFisherfolk.length})
+                                </Label>
+                            </div>
+                            <Separator />
+                            <ScrollArea className="h-[300px] border rounded-md">
+                                <div className="space-y-1 p-2">
+                                    {filteredFisherfolk.map(f => (
+                                        <div key={f.uid} className="flex items-start space-x-2 rounded-md p-2 hover:bg-muted/50 transition-colors">
+                                            <Checkbox 
+                                                id={f.uid} 
+                                                checked={!!selectedFisherfolk[f.uid]}
+                                                onCheckedChange={(checked) => handleSelectFisherfolk(f.uid, !!checked)}
+                                                className="mt-1"
+                                            />
+                                            <div className="grid gap-0.5 leading-tight flex-1">
+                                                <Label htmlFor={f.uid} className="cursor-pointer font-medium text-base">
+                                                    {f.displayName}
+                                                </Label>
+                                                <p className="text-xs text-muted-foreground">{f.email}</p>
+                                            </div>
+                                        </div>
+                                    ))}
+                                    {filteredFisherfolk.length === 0 && (
+                                        <p className="text-center text-sm text-muted-foreground py-4">
+                                            No fisherfolk found with emails matching "{searchTerm}".
+                                        </p>
+                                    )}
+                                </div>
+                            </ScrollArea>
+                        </CardContent>
+                    </Card>
+                </div>
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>Select Recipients</CardTitle>
-                        <CardDescription>Choose which fisherfolk will receive the announcement.</CardDescription>
+                        <CardTitle className="flex items-center gap-2">
+                            <History className="h-5 w-5"/>
+                            Sent Announcements
+                        </CardTitle>
+                        <CardDescription>A log of all previously sent announcements.</CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div className="relative">
-                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                            <Input 
-                                placeholder="Search for a fisherfolk..."
-                                className="pl-8"
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                            />
-                        </div>
-                        <Separator />
-                        <div className="flex items-center space-x-2 p-2">
-                            <Checkbox 
-                                id="select-all" 
-                                checked={isAllSelected}
-                                onCheckedChange={handleSelectAll}
-                            />
-                            <Label htmlFor="select-all" className="font-semibold cursor-pointer">
-                                Select All ({selectedCount} / {filteredFisherfolk.length})
-                            </Label>
-                        </div>
-                        <Separator />
-                        <ScrollArea className="h-[300px] border rounded-md">
-                            <div className="space-y-1 p-2">
-                                {filteredFisherfolk.map(f => (
-                                    <div key={f.uid} className="flex items-start space-x-2 rounded-md p-2 hover:bg-muted/50 transition-colors">
-                                        <Checkbox 
-                                            id={f.uid} 
-                                            checked={!!selectedFisherfolk[f.uid]}
-                                            onCheckedChange={(checked) => handleSelectFisherfolk(f.uid, !!checked)}
-                                            className="mt-1"
-                                        />
-                                        <div className="grid gap-0.5 leading-tight flex-1">
-                                            <Label htmlFor={f.uid} className="cursor-pointer font-medium text-base">
-                                                {f.displayName}
-                                            </Label>
-                                            <p className="text-xs text-muted-foreground">{f.email}</p>
+                    <CardContent>
+                        <ScrollArea className="h-[400px] border rounded-md p-2">
+                            {sentAnnouncements.length > 0 ? (
+                                <div className="space-y-4">
+                                    {sentAnnouncements.map((ann) => (
+                                        <div key={ann.id} className="p-4 rounded-lg border">
+                                            <div className="flex justify-between items-start">
+                                                <div className="space-y-1">
+                                                    <p className="font-semibold">{ann.subject}</p>
+                                                    <DialogTrigger asChild>
+                                                        <Button
+                                                            variant="link"
+                                                            className="text-xs text-muted-foreground h-auto p-0"
+                                                            onClick={() => setViewingRecipients(ann.recipients)}
+                                                        >
+                                                            Sent to {ann.recipientCount} recipients
+                                                        </Button>
+                                                    </DialogTrigger>
+                                                    <span className="text-xs text-muted-foreground"> • {formatDistanceToNow(new Date(ann.sentAt), { addSuffix: true })}</span>
+                                                </div>
+                                            </div>
+                                            <Separator className="my-3"/>
+                                            <p className="text-sm text-muted-foreground whitespace-pre-wrap">{ann.message}</p>
                                         </div>
-                                    </div>
-                                ))}
-                                {filteredFisherfolk.length === 0 && (
-                                    <p className="text-center text-sm text-muted-foreground py-4">
-                                        No fisherfolk found with emails matching "{searchTerm}".
-                                    </p>
-                                )}
-                            </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="flex items-center justify-center h-full">
+                                    <p className="text-muted-foreground">No announcements sent yet.</p>
+                                </div>
+                            )}
                         </ScrollArea>
                     </CardContent>
                 </Card>
             </div>
-
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <History className="h-5 w-5"/>
-                        Sent Announcements
-                    </CardTitle>
-                    <CardDescription>A log of all previously sent announcements.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <ScrollArea className="h-[400px] border rounded-md p-2">
-                        {sentAnnouncements.length > 0 ? (
-                            <div className="space-y-4">
-                                {sentAnnouncements.map((ann) => (
-                                    <div key={ann.id} className="p-4 rounded-lg border">
-                                        <div className="flex justify-between items-start">
-                                            <div className="space-y-1">
-                                                <p className="font-semibold">{ann.subject}</p>
-                                                <p className="text-xs text-muted-foreground">
-                                                    Sent to {ann.recipientCount} recipients • {formatDistanceToNow(new Date(ann.sentAt), { addSuffix: true })}
-                                                </p>
-                                            </div>
-                                        </div>
-                                        <Separator className="my-3"/>
-                                        <p className="text-sm text-muted-foreground whitespace-pre-wrap">{ann.message}</p>
-                                    </div>
-                                ))}
-                            </div>
-                        ) : (
-                             <div className="flex items-center justify-center h-full">
-                                <p className="text-muted-foreground">No announcements sent yet.</p>
-                            </div>
-                        )}
+            {viewingRecipients && (
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Recipients ({viewingRecipients.length})</DialogTitle>
+                        <DialogDescription>
+                            This announcement was sent to the following email addresses.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <ScrollArea className="max-h-[60vh] mt-4 border rounded-md">
+                        <div className="p-4 space-y-2">
+                            {viewingRecipients.map((email, index) => (
+                                <p key={index} className="text-sm">{email}</p>
+                            ))}
+                        </div>
                     </ScrollArea>
-                </CardContent>
-            </Card>
-        </div>
+                </DialogContent>
+            )}
+        </Dialog>
     );
 }
