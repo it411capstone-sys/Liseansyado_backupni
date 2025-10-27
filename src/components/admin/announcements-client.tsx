@@ -9,44 +9,21 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
-import { collection, onSnapshot, query } from 'firebase/firestore';
+import { collection, onSnapshot, query, addDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
-import { Fisherfolk } from '@/lib/types'; 
-import { getAuth, signInAnonymously } from 'firebase/auth';
-import { Loader2, Send, Search } from 'lucide-react';
+import { Fisherfolk } from '@/lib/types';
+import { Loader2, Send, Search, Mail } from 'lucide-react';
 import { Separator } from '../ui/separator';
-
-import { getFunctions, httpsCallable } from 'firebase/functions';
 
 export function AnnouncementsClient() {
     const { toast } = useToast(); 
 
+    const [subject, setSubject] = useState('');
     const [message, setMessage] = useState('');
     const [fisherfolk, setFisherfolk] = useState<Fisherfolk[]>([]);
     const [selectedFisherfolk, setSelectedFisherfolk] = useState<Record<string, boolean>>({});
     const [searchTerm, setSearchTerm] = useState('');
     const [isLoading, setIsLoading] = useState(false);
-    const [isAuthReady, setIsAuthReady] = useState(false); 
-
-    // Auth Initialization and Check
-    useEffect(() => {
-        const auth = getAuth(db.app);
-        
-        const unsubscribe = auth.onAuthStateChanged(user => {
-            if (user) {
-                setIsAuthReady(true);
-            } else {
-                signInAnonymously(auth)
-                    .then(() => setIsAuthReady(true))
-                    .catch((error) => {
-                        console.error("Anonymous sign-in failed:", error);
-                        toast({ variant: 'destructive', title: 'Authentication Failed', description: 'Could not sign in for announcements.' });
-                    });
-            }
-        });
-
-        return () => unsubscribe();
-    }, [toast]);
 
     // Fetch fisherfolk data on mount
     useEffect(() => {
@@ -61,12 +38,22 @@ export function AnnouncementsClient() {
         return () => unsubscribe();
     }, []);
 
+    // Filter fisherfolk based on search term and require an email
+    const filteredFisherfolk = useMemo(() => {
+        return fisherfolk.filter(f =>
+            f.displayName.toLowerCase().includes(searchTerm.toLowerCase()) && f.email
+        );
+    }, [fisherfolk, searchTerm]);
+    
+    const selectedCount = Object.values(selectedFisherfolk).filter(Boolean).length;
+    const isAllSelected = filteredFisherfolk.length > 0 && selectedCount === filteredFisherfolk.length;
+
     // Select/Deselect all visible fisherfolk
     const handleSelectAll = (checked: boolean) => {
         const newSelection: Record<string, boolean> = {};
         if (checked) {
             filteredFisherfolk.forEach(f => {
-                if (f.contact) newSelection[f.uid] = true;
+                if (f.email) newSelection[f.uid] = true;
             });
         }
         setSelectedFisherfolk(newSelection);
@@ -80,84 +67,49 @@ export function AnnouncementsClient() {
         }));
     };
 
-    // Filter fisherfolk based on search term and require a contact number
-    const filteredFisherfolk = useMemo(() => {
-        return fisherfolk.filter(f =>
-            f.displayName.toLowerCase().includes(searchTerm.toLowerCase()) && f.contact
-        );
-    }, [fisherfolk, searchTerm]);
-
-    const selectedCount = Object.values(selectedFisherfolk).filter(Boolean).length;
-    const isAllSelected = filteredFisherfolk.length > 0 && selectedCount === filteredFisherfolk.length;
-
     const handleSendAnnouncement = async () => {
-        if (!message) {
-            toast({ variant: 'destructive', title: 'Message is empty', description: 'Please write a message to send.' });
+        if (!subject || !message) {
+            toast({ variant: 'destructive', title: 'Missing fields', description: 'Please provide a subject and a message.' });
             return;
         }
 
-        if (!isAuthReady) {
-             toast({ variant: 'destructive', title: 'Preparing', description: 'Please wait for authentication to complete.' });
-             return;
+        const recipients = fisherfolk.filter(f => selectedFisherfolk[f.uid] && f.email).map(f => f.email);
+        
+        if (recipients.length === 0) {
+            toast({ variant: 'destructive', title: 'No Recipients', description: 'Please select at least one recipient with an email address.' });
+            return;
         }
         
         setIsLoading(true);
 
-        const functions = getFunctions(db.app);
-        const sendSmsMessage = httpsCallable(functions, 'sendSms'); 
-
-        const selectedRecipients = fisherfolk.filter(f => selectedFisherfolk[f.uid]);
-
-        const promises = selectedRecipients.map(recipient => {
-            const rawPhoneNumber = recipient.contact;
-            let cleanedPhoneNumber = rawPhoneNumber ? rawPhoneNumber.replace(/\D/g, '') : '';
-            
-            if (!cleanedPhoneNumber || cleanedPhoneNumber.length < 10) {
-                return Promise.reject(new Error(`Invalid/Missing contact for ${recipient.displayName}`));
-            }
-
-            if (cleanedPhoneNumber.startsWith('09') && cleanedPhoneNumber.length === 11) {
-                cleanedPhoneNumber = '63' + cleanedPhoneNumber.substring(1); 
-            }
-            else if (cleanedPhoneNumber.startsWith('9') && cleanedPhoneNumber.length === 10) {
-                cleanedPhoneNumber = '63' + cleanedPhoneNumber;
-            }
-            
-            if (cleanedPhoneNumber.length !== 12 || !cleanedPhoneNumber.startsWith('63')) {
-                return Promise.reject(new Error(`Formatted number is invalid: ${cleanedPhoneNumber} for ${recipient.displayName}`));
-            }
-            
-            return sendSmsMessage({ 
-                text: message, 
-                to: cleanedPhoneNumber 
+        try {
+            await addDoc(collection(db, "mail"), {
+                to: recipients,
+                message: {
+                  subject: subject,
+                  html: message.replace(/\n/g, '<br>'),
+                },
             });
-        });
 
-        const results = await Promise.allSettled(promises);
-
-        setIsLoading(false);
-
-        const successfulSends = results.filter(r => r.status === 'fulfilled').length;
-        const failedSends = results.filter(r => r.status === 'rejected').length;
-
-        if (successfulSends > 0) {
             toast({
-                title: 'Announcements Sent',
-                description: `${successfulSends} of ${selectedRecipients.length} messages were sent successfully.`,
+                title: 'Announcement Queued',
+                description: `Your email to ${recipients.length} recipient(s) has been queued for sending.`,
             });
-        }
-        
-        if (failedSends > 0) {
-            toast({
+            
+            setMessage('');
+            setSubject('');
+            setSelectedFisherfolk({});
+
+        } catch (error) {
+             console.error("Error queueing email:", error);
+             toast({
                 variant: 'destructive',
-                title: 'Some Messages Failed',
-                description: `${failedSends} messages failed to send. Check the console for details on which users failed.`,
+                title: 'Failed to Send',
+                description: 'Could not queue the email for sending. Please check Firestore permissions.',
             });
-            console.error("Failed SMS results:", results.filter(r => r.status === 'rejected'));
+        } finally {
+            setIsLoading(false);
         }
-
-        setMessage('');
-        setSelectedFisherfolk({});
     };
 
 
@@ -166,30 +118,35 @@ export function AnnouncementsClient() {
             <Card>
                 <CardHeader>
                     <CardTitle>Compose Announcement</CardTitle>
-                    <CardDescription>Write your message and it will be sent via SMS to the selected recipients.</CardDescription>
+                    <CardDescription>Write your message and it will be sent via email to the selected recipients.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
                     <div className="grid w-full gap-1.5">
+                        <Label htmlFor="subject">Subject</Label>
+                        <Input
+                           id="subject"
+                           placeholder="Enter the email subject..."
+                           value={subject}
+                           onChange={(e) => setSubject(e.target.value)}
+                        />
+                    </div>
+                    <div className="grid w-full gap-1.5">
                         <Label htmlFor="message">Message</Label>
                         <Textarea 
-                            placeholder="Type your announcement here (max 160 characters)..." 
+                            placeholder="Type your announcement here..." 
                             id="message" 
                             value={message}
                             onChange={(e) => setMessage(e.target.value)}
-                            maxLength={160}
                             className="min-h-[150px]"
                         />
-                        <p className="text-sm text-muted-foreground text-right">
-                            {message.length} / 160 characters
-                        </p>
                     </div>
                     <Button 
                         onClick={handleSendAnnouncement} 
-                        disabled={isLoading || selectedCount === 0 || !message || !isAuthReady} 
+                        disabled={isLoading || selectedCount === 0 || !message || !subject} 
                         className="w-full"
                     >
-                        {isLoading || !isAuthReady ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-                        {isAuthReady ? `Send to ${selectedCount} ${selectedCount === 1 ? 'Recipient' : 'Recipients'}` : 'Initializing...'}
+                        {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mail className="mr-2 h-4 w-4" />}
+                        {`Send to ${selectedCount} ${selectedCount === 1 ? 'Recipient' : 'Recipients'}`}
                     </Button>
                 </CardContent>
             </Card>
@@ -235,13 +192,13 @@ export function AnnouncementsClient() {
                                         <Label htmlFor={f.uid} className="cursor-pointer font-medium text-base">
                                             {f.displayName}
                                         </Label>
-                                        <p className="text-xs text-muted-foreground">{f.contact}</p>
+                                        <p className="text-xs text-muted-foreground">{f.email}</p>
                                     </div>
                                 </div>
                             ))}
                             {filteredFisherfolk.length === 0 && (
                                 <p className="text-center text-sm text-muted-foreground py-4">
-                                    No fisherfolk found with contact numbers matching "{searchTerm}".
+                                    No fisherfolk found with emails matching "{searchTerm}".
                                 </p>
                             )}
                         </div>

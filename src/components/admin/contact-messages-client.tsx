@@ -112,7 +112,6 @@ export function ContactMessagesClient() {
         try {
             await addDoc(collection(db, "mail"), {
                 to: [selectedMessage.email],
-                from: '"LiSEAnsyado Help Desk" <liseansyado.helpdesk@gmail.com>',
                 message: {
                   subject: replySubject,
                   html: replyBody.replace(/\n/g, '<br>'),
@@ -129,7 +128,7 @@ export function ContactMessagesClient() {
             setIsReplyDialogOpen(false);
         } catch(error) {
             console.error("Error sending email:", error);
-            toast({ variant: "destructive", title: "Send Failed", description: "Could not send the email. Please check your Firestore security rules and extension configuration." });
+            toast({ variant: "destructive", title: "Send Failed", description: "Could not queue the email for sending. Please check Firestore permissions." });
         } finally {
             setIsSending(false);
         }
