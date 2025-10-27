@@ -871,31 +871,34 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
             </div>
           </div>
         </div>
-        <AlertDialog open={!!scheduleConflict} onOpenChange={(open) => {
-            if (!open) {
-                setScheduleConflict(null);
-            }
-        }}>
-            {scheduleConflict && (
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Schedule Conflict</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {conflictMessage}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogAction onClick={() => setScheduleConflict(null)}>
-                            OK
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            )}
-        </AlertDialog>
         <DialogContent className="md:hidden">
-          <DetailsPanel reg={selectedRegistration} />
+            <DialogHeader>
+                <DialogTitle>Registration Details</DialogTitle>
+            </DialogHeader>
+            <DetailsPanel reg={selectedRegistration} />
         </DialogContent>
       </Dialog>
+      <AlertDialog open={!!scheduleConflict} onOpenChange={(open) => {
+          if (!open) {
+              setScheduleConflict(null);
+          }
+      }}>
+          {scheduleConflict && (
+              <AlertDialogContent>
+                  <AlertDialogHeader>
+                      <AlertDialogTitle>Schedule Conflict</AlertDialogTitle>
+                      <AlertDialogDescription>
+                          {conflictMessage}
+                      </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                      <AlertDialogAction onClick={() => setScheduleConflict(null)}>
+                          OK
+                      </AlertDialogAction>
+                  </AlertDialogFooter>
+              </AlertDialogContent>
+          )}
+      </AlertDialog>
     </>
   );
 }
