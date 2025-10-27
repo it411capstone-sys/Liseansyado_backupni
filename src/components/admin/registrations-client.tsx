@@ -40,7 +40,7 @@ import { Textarea } from '../ui/textarea';
 import { Label } from '../ui/label';
 import { useInspections } from '@/contexts/inspections-context';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../ui/dialog';
-import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import Link from 'next/link';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, doc, updateDoc, addDoc, getDocs, query, where, orderBy } from "firebase/firestore";
@@ -108,10 +108,8 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
   const [inspectionTimes, setInspectionTimes] = useState<Record<string, string>>({});
   const [inspectionAssignees, setInspectionAssignees] = useState<Record<string, string>>({});
   const [submittedSchedules, setSubmittedSchedules] = useState<Record<string, boolean>>({});
-  const [currentAssignee, setCurrentAssignee] = useState<string>('');
   const [scheduleConflict, setScheduleConflict] = useState<Registration | null>(null);
   const [conflictMessage, setConflictMessage] = useState('');
-  const [isAssignInspectorOpen, setIsAssignInspectorOpen] = useState(false);
   const [sortOption, setSortOption] = useState<string>("date-desc");
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -407,13 +405,6 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
     }
   }
 
-  const handleAssignInspector = () => {
-      if (selectedRegistration) {
-          setInspectionAssignees(prev => ({ ...prev, [selectedRegistration.id]: currentAssignee }));
-          setIsAssignInspectorOpen(false);
-      }
-  };
-
   const handleSelectRegistration = (reg: Registration) => {
       setSelectedRegistration(reg);
       if (user && userData) {
@@ -641,12 +632,17 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
             />
           </div>
           <div className="flex gap-2 w-full">
-            <DialogTrigger asChild>
-              <Button variant="outline" className='w-full justify-start text-left font-normal' onClick={() => setCurrentAssignee(inspectionAssignees[reg.id] || '')}>
-                <UserPlus className="mr-2 h-4 w-4" />
-                {inspectionAssignees[reg.id] || "Assign Inspector"}
-              </Button>
-            </DialogTrigger>
+            <Select onValueChange={(value) => setInspectionAssignees(prev => ({ ...prev, [reg.id]: value }))} value={inspectionAssignees[reg.id]}>
+              <SelectTrigger>
+                <SelectValue placeholder="Assign Inspector" />
+              </SelectTrigger>
+              <SelectContent>
+                {inspectorsList.map(inspector => (
+                  <SelectItem key={inspector.id} value={inspector.name}>{inspector.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
             <Button
               size="icon"
               variant="secondary"
@@ -673,7 +669,7 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
 
 
   return (
-    <Dialog open={isAssignInspectorOpen} onOpenChange={setIsAssignInspectorOpen}>
+    <Dialog>
     <AlertDialog open={!!scheduleConflict} onOpenChange={(open) => {
         if (!open) {
             setScheduleConflict(null);
@@ -803,49 +799,52 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
                                 }
 
                                 const rowContent = (
-                                    <TableRow key={reg.id} onClick={() => handleSelectRegistration(reg)} className='cursor-pointer' data-state={selectedRegistration?.id === reg.id && 'selected'}>
-                                        <TableCell className="font-medium flex items-center gap-2">
-                                            <Avatar className="h-8 w-8">
-                                                <AvatarImage src={getOwnerAvatar(reg.ownerId)} alt={reg.ownerName || 'U'} />
-                                                <AvatarFallback>{reg.ownerName ? reg.ownerName.charAt(0) : 'U'}</AvatarFallback>
-                                            </Avatar>
-                                            {reg.ownerName || "Unknown Owner"}
-                                        </TableCell>
-                                        <TableCell>{reg.id}</TableCell>
-                                        <TableCell>
-                                            <Badge variant={getStatusBadgeVariant(currentStatus)} className={`capitalize ${isExpiring ? 'bg-yellow-500 text-white' : ''}`}>
-                                                {t(currentStatus)}
-                                            </Badge>
-                                        </TableCell>
-                                        <TableCell>
-                                            {scheduledInspection ? (
-                                                <div className="text-xs">
-                                                    <p>{format(scheduledInspection.scheduledDate, 'PPp')}</p>
-                                                    <p className="text-muted-foreground">{scheduledInspection.inspector}</p>
+                                    <React.Fragment key={reg.id}>
+                                        <TableRow onClick={() => handleSelectRegistration(reg)} className='cursor-pointer' data-state={selectedRegistration?.id === reg.id && 'selected'}>
+                                            <TableCell className="font-medium flex items-center gap-2">
+                                                <Avatar className="h-8 w-8">
+                                                    <AvatarImage src={getOwnerAvatar(reg.ownerId)} alt={reg.ownerName || 'U'} />
+                                                    <AvatarFallback>{reg.ownerName ? reg.ownerName.charAt(0) : 'U'}</AvatarFallback>
+                                                </Avatar>
+                                                {reg.ownerName || "Unknown Owner"}
+                                            </TableCell>
+                                            <TableCell>{reg.id}</TableCell>
+                                            <TableCell>
+                                                <Badge variant={getStatusBadgeVariant(currentStatus)} className={`capitalize ${isExpiring ? 'bg-yellow-500 text-white' : ''}`}>
+                                                    {t(currentStatus)}
+                                                </Badge>
+                                            </TableCell>
+                                            <TableCell>
+                                                {scheduledInspection ? (
+                                                    <div className="text-xs">
+                                                        <p>{format(scheduledInspection.scheduledDate, 'PPp')}</p>
+                                                        <p className="text-muted-foreground">{scheduledInspection.inspector}</p>
+                                                    </div>
+                                                ) : <span className="text-muted-foreground">Not set</span>}
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                <div className="flex justify-end gap-2">
+                                                    <Button size="icon" variant="outline" className="h-8 w-8" onClick={(e) => { e.stopPropagation(); updateRegistrationStatus(reg.id, 'Approved') }}>
+                                                        <Check className="h-4 w-4" />
+                                                        <span className="sr-only">Approve</span>
+                                                    </Button>
+                                                    <Button size="icon" variant="destructive" className="h-8 w-8" onClick={(e) => { e.stopPropagation(); updateRegistrationStatus(reg.id, 'Rejected') }}>
+                                                        <X className="h-4 w-4" />
+                                                        <span className="sr-only">Reject</span>
+                                                    </Button>
                                                 </div>
-                                            ) : <span className="text-muted-foreground">Not set</span>}
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                            <div className="flex justify-end gap-2">
-                                                <Button size="icon" variant="outline" className="h-8 w-8" onClick={(e) => { e.stopPropagation(); updateRegistrationStatus(reg.id, 'Approved') }}>
-                                                    <Check className="h-4 w-4" />
-                                                    <span className="sr-only">Approve</span>
-                                                </Button>
-                                                <Button size="icon" variant="destructive" className="h-8 w-8" onClick={(e) => { e.stopPropagation(); updateRegistrationStatus(reg.id, 'Rejected') }}>
-                                                    <X className="h-4 w-4" />
-                                                    <span className="sr-only">Reject</span>
-                                                </Button>
-                                            </div>
-                                        </TableCell>
-                                    </TableRow>
+                                            </TableCell>
+                                        </TableRow>
+                                        {isMobile && selectedRegistration?.id === reg.id && (
+                                            <TableRow>
+                                                <TableCell colSpan={5}>
+                                                    <DetailsPanel reg={selectedRegistration} />
+                                                </TableCell>
+                                            </TableRow>
+                                        )}
+                                    </React.Fragment>
                                 );
-
-                                if (isMobile) {
-                                    return (
-                                        <DialogTrigger asChild key={reg.id}>{rowContent}</DialogTrigger>
-                                    )
-                                }
-
+                                
                                 return rowContent;
                             })
                         ) : (
@@ -875,9 +874,6 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
           <DetailsPanel reg={selectedRegistration} />
         </div>
       </div>
-      <DialogContent className="md:hidden">
-        <DetailsPanel reg={selectedRegistration} />
-      </DialogContent>
     <AlertDialogContent>
         {scheduleConflict && (
             <>
@@ -895,23 +891,9 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
             </>
         )}
     </AlertDialogContent>
-    <DialogContent>
-        <DialogHeader>
-            <DialogTitle>Assign Inspector</DialogTitle>
-            <DialogDescription>Select an inspector to assign to this registration.</DialogDescription>
-        </DialogHeader>
-        <RadioGroup value={currentAssignee} onValueChange={setCurrentAssignee} className="space-y-2">
-            {inspectorsList.map(inspector => (
-                <div key={inspector.id} className="flex items-center space-x-2">
-                    <RadioGroupItem value={inspector.name} id={inspector.id} />
-                    <Label htmlFor={inspector.id}>{inspector.name}</Label>
-                </div>
-            ))}
-        </RadioGroup>
-        <Button onClick={handleAssignInspector}>Assign</Button>
-    </DialogContent>
     </div>
     </AlertDialog>
     </Dialog>
   );
 }
+
