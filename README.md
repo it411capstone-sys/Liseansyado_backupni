@@ -1,5 +1,15 @@
-# Firebase Studio
+# Firebase Deployment Instructions
 
-This is a NextJS starter in Firebase Studio.
+**IMPORTANT:** To deploy Firebase functions, you must first be in the correct project directory.
 
-To get started, take a look at src/app/page.tsx.
+Run the following commands:
+
+1.  **Change to the workspace directory:**
+    ```bash
+    cd /workspace
+    ```
+
+2.  **Deploy your functions:**
+    ```bash
+    firebase deploy --only functions
+    ```
