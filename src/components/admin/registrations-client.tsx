@@ -1,7 +1,7 @@
 
 
 'use client';
-import { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Table,
   TableBody,
@@ -45,6 +45,8 @@ import Link from 'next/link';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, doc, updateDoc, addDoc, getDocs, query, where, orderBy } from "firebase/firestore";
 import { useAuth } from '@/hooks/use-auth';
+import { useIsMobile } from '@/hooks/use-mobile';
+
 
 interface RegistrationsClientProps {
 }
@@ -92,6 +94,7 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
   const { toast } = useToast();
   const { user, userData } = useAuth();
   const { inspections, addInspection } = useInspections();
+  const isMobile = useIsMobile();
   
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [fisherfolk, setFisherfolk] = useState<Record<string, Fisherfolk>>({});
@@ -211,6 +214,12 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
     return filteredData.slice(startIndex, endIndex);
   }, [filteredData, currentPage]);
 
+
+  useEffect(() => {
+    if (!isMobile && !selectedRegistration && paginatedData.length > 0) {
+      setSelectedRegistration(paginatedData[0]);
+    }
+  }, [paginatedData, selectedRegistration, isMobile]);
 
   const handleStatusFilterChange = (status: string) => {
     setCurrentPage(1);
@@ -450,6 +459,218 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
     setCurrentPage((prev) => (prev < totalPages ? prev + 1 : totalPages));
   };
 
+  const DetailsPanel = ({ reg }: { reg: Registration | null }) => {
+    if (!reg) {
+      return (
+        <Card className="h-full flex items-center justify-center">
+            <CardContent className='p-6 text-center'>
+                <FileText className="h-12 w-12 text-muted-foreground mx-auto" />
+                <CardTitle className='mt-4'>{t("No Registration Selected")}</CardTitle>
+                <CardDescription className='mt-2'>{t("Click on a registration from the list to view its details here.")}</CardDescription>
+            </CardContent>
+        </Card>
+      );
+    }
+
+    return (
+      <Card className="overflow-hidden">
+        <CardHeader>
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-start gap-4">
+              <Avatar className="h-20 w-20">
+                <AvatarImage src={getOwnerAvatar(reg.ownerId)} alt={reg.ownerName} />
+                <AvatarFallback>{reg.ownerName ? reg.ownerName.charAt(0) : 'U'}</AvatarFallback>
+              </Avatar>
+              <div className="grid gap-0.5">
+                <p className="font-bold text-lg">{reg.ownerName || "Unknown Owner"}</p>
+                <p className="text-sm text-muted-foreground">{reg.id}</p>
+              </div>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="p-6 pt-0 space-y-4 text-sm">
+          <div className="text-muted-foreground space-y-2">
+            <div className="flex items-center gap-2">
+              <Mail className="h-4 w-4" />
+              <span>{reg.email}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Phone className="h-4 w-4" />
+              <span>{reg.contact}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Home className="h-4 w-4" />
+              <span>{reg.address}</span>
+            </div>
+          </div>
+          <Separator />
+          <div>
+            <h4 className="font-semibold mb-2 text-foreground">{t("Verification Status")}</h4>
+            <div className='grid grid-cols-2 gap-2'>
+              <Link href={`/admin/verification?name=${encodeURIComponent(reg.ownerName)}`} passHref>
+                <Badge variant={reg.boatrVerified ? 'default' : 'destructive'} className='gap-1 w-full justify-center cursor-pointer'>
+                  {reg.boatrVerified ? <ShieldCheck className="h-3.5 w-3.5" /> : <ShieldX className="h-3.5 w-3.5" />}
+                  {t(reg.boatrVerified ? 'BoatR Verified' : 'BoatR Unverified')}
+                </Badge>
+              </Link>
+              <Link href={`/admin/verification?name=${encodeURIComponent(reg.ownerName)}`} passHref>
+                <Badge variant={reg.fishrVerified ? 'default' : 'destructive'} className='gap-1 w-full justify-center cursor-pointer'>
+                  {reg.fishrVerified ? <ShieldCheck className="h-3.5 w-3.5" /> : <ShieldX className="h-3.5 w-3.5" />}
+                  {t(reg.fishrVerified ? 'FishR Verified' : 'FishR Unverified')}
+                </Badge>
+              </Link>
+            </div>
+          </div>
+          <div>
+            <h4 className="font-semibold mb-2 text-foreground">{t("Gear/Vessel Photos")}</h4>
+            {reg.photos && reg.photos.length > 0 ? (
+              <Carousel className="w-full">
+                <CarouselContent>
+                  {reg.photos.map((photo, index) => (
+                    <CarouselItem key={index}>
+                      <div className="p-1">
+                        <Card>
+                          <CardContent className="flex aspect-video items-center justify-center p-0">
+                            <Image src={photo} width={400} height={225} alt={`Registered Photo ${index + 1}`} className="rounded-md object-cover" />
+                          </CardContent>
+                        </Card>
+                      </div>
+                    </CarouselItem>
+                  ))}
+                </CarouselContent>
+                <CarouselPrevious className="-left-4" />
+                <CarouselNext className="-right-4" />
+              </Carousel>
+            ) : (
+              <div className='text-center text-muted-foreground p-4 border-dashed border rounded-md'>{t("No photos uploaded.")}</div>
+            )}
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground">{t("Type")}</p>
+            <p className="font-medium">{t(reg.type)}</p>
+          </div>
+          <div className="grid gap-2">
+            <div>
+              <p className="text-xs text-muted-foreground">{t("Status")}</p>
+              <div className="flex items-center gap-2">
+                <Badge variant={getStatusBadgeVariant(reg.status)} className="capitalize text-sm">{t(reg.status)}</Badge>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                      <MoreHorizontal className='h-4 w-4' />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuLabel>Change Status</DropdownMenuLabel>
+                    <DropdownMenuItem onSelect={() => updateRegistrationStatus(reg.id, 'Approved')}>{t("Approve")}</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => updateRegistrationStatus(reg.id, 'Rejected')}>{t("Reject")}</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">{t("Registration Date")}</p>
+              <p className="font-medium">{reg.registrationDate}</p>
+            </div>
+            {reg.history.find(h => h.action === 'Approved') && (
+              <div>
+                <p className="text-xs text-muted-foreground">{t("Approval Date")}</p>
+                <p className="font-medium">{reg.history.find(h => h.action === 'Approved')?.date}</p>
+              </div>
+            )}
+            {reg.status === 'Approved' && (
+              <div>
+                <p className="text-xs text-muted-foreground">{t("Expiration Date")}</p>
+                <p className="font-medium">{reg.expiryDate}</p>
+              </div>
+            )}
+          </div>
+          <div>
+            <h4 className='font-semibold mb-2 text-foreground'>{t("History Log")}</h4>
+            <div className="space-y-2 text-sm text-muted-foreground border-l-2 border-primary/20 pl-4">
+              {reg.history.map((log, index) => {
+                const Icon = log.action === 'Inspected' ? CalendarIcon : log.action === 'Renewed' ? RefreshCcw : FilePen;
+                return (
+                  <div key={index} className='flex items-start gap-3 relative'>
+                    <div className="absolute -left-[27px] mt-1 flex h-5 w-5 items-center justify-center rounded-full bg-primary/20">
+                      <Icon className='h-3 w-3 text-primary' />
+                    </div>
+                    <span>{t(log.action)}{t(" on ")}{log.date}{t(" by ")}{log.actor}</span>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </CardContent>
+        <CardFooter className="flex flex-col items-stretch gap-2 p-6 pt-0">
+          <div className="flex gap-2 w-full">
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant={"outline"}
+                  className={cn(
+                    "w-full justify-start text-left font-normal",
+                    !inspectionDates[reg.id] && "text-muted-foreground",
+                    submittedSchedules[reg.id] && "bg-green-500/10 border-green-500/50 text-green-700 hover:bg-green-500/20"
+                  )}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {inspectionDates[reg.id] ? format(inspectionDates[reg.id]!, "PPP") : <span>{t("Schedule Inspection")}</span>}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0">
+                <Calendar
+                  mode="single"
+                  selected={inspectionDates[reg.id]}
+                  onSelect={(date) => {
+                    setInspectionDates(prev => ({ ...prev, [reg.id]: date }));
+                    setSubmittedSchedules(prev => ({ ...prev, [reg.id]: false }));
+                  }}
+                  initialFocus
+                />
+              </PopoverContent>
+            </Popover>
+            <Input
+              type="time"
+              className="w-32"
+              value={inspectionTimes[reg.id] || ''}
+              onChange={(e) => {
+                setInspectionTimes(prev => ({ ...prev, [reg.id]: e.target.value }));
+                setSubmittedSchedules(prev => ({ ...prev, [reg.id]: false }));
+              }}
+            />
+          </div>
+          <div className="flex gap-2 w-full">
+            <DialogTrigger asChild>
+              <Button variant="outline" className='w-full justify-start text-left font-normal' onClick={() => setCurrentAssignee(inspectionAssignees[reg.id] || '')}>
+                <UserPlus className="mr-2 h-4 w-4" />
+                {inspectionAssignees[reg.id] || "Assign Inspector"}
+              </Button>
+            </DialogTrigger>
+            <Button
+              size="icon"
+              variant="secondary"
+              disabled={!inspectionDates[reg.id] || submittedSchedules[reg.id]}
+              onClick={() => handleScheduleSubmit(reg)}
+            >
+              <Check className="h-4 w-4" />
+              <span className="sr-only">Submit</span>
+            </Button>
+          </div>
+          <Button
+            variant="ghost"
+            className='w-full justify-center'
+            disabled={!inspectionDates[reg.id]}
+            onClick={() => handleSendInspectionNotification(reg)}
+          >
+            <Bell className="mr-2 h-4 w-4" />
+            {t("Notify")}
+          </Button>
+        </CardFooter>
+      </Card>
+    );
+  };
+
 
   return (
     <Dialog open={isAssignInspectorOpen} onOpenChange={setIsAssignInspectorOpen}>
@@ -581,43 +802,51 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
                                     isExpiring = true;
                                 }
 
-                                return (
-                                <TableRow key={reg.id} onClick={() => handleSelectRegistration(reg)} className='cursor-pointer' data-state={selectedRegistration?.id === reg.id && 'selected'}>
-                                    <TableCell className="font-medium flex items-center gap-2">
-                                        <Avatar className="h-8 w-8">
-                                            <AvatarImage src={getOwnerAvatar(reg.ownerId)} alt={reg.ownerName || 'U'} />
-                                            <AvatarFallback>{reg.ownerName ? reg.ownerName.charAt(0) : 'U'}</AvatarFallback>
-                                        </Avatar>
-                                        {reg.ownerName || "Unknown Owner"}
-                                    </TableCell>
-                                    <TableCell>{reg.id}</TableCell>
-                                    <TableCell>
-                                        <Badge variant={getStatusBadgeVariant(currentStatus)} className={`capitalize ${isExpiring ? 'bg-yellow-500 text-white' : ''}`}>
-                                            {t(currentStatus)}
-                                        </Badge>
-                                    </TableCell>
-                                    <TableCell>
-                                        {scheduledInspection ? (
-                                            <div className="text-xs">
-                                                <p>{format(scheduledInspection.scheduledDate, 'PPp')}</p>
-                                                <p className="text-muted-foreground">{scheduledInspection.inspector}</p>
+                                const rowContent = (
+                                    <TableRow key={reg.id} onClick={() => handleSelectRegistration(reg)} className='cursor-pointer' data-state={selectedRegistration?.id === reg.id && 'selected'}>
+                                        <TableCell className="font-medium flex items-center gap-2">
+                                            <Avatar className="h-8 w-8">
+                                                <AvatarImage src={getOwnerAvatar(reg.ownerId)} alt={reg.ownerName || 'U'} />
+                                                <AvatarFallback>{reg.ownerName ? reg.ownerName.charAt(0) : 'U'}</AvatarFallback>
+                                            </Avatar>
+                                            {reg.ownerName || "Unknown Owner"}
+                                        </TableCell>
+                                        <TableCell>{reg.id}</TableCell>
+                                        <TableCell>
+                                            <Badge variant={getStatusBadgeVariant(currentStatus)} className={`capitalize ${isExpiring ? 'bg-yellow-500 text-white' : ''}`}>
+                                                {t(currentStatus)}
+                                            </Badge>
+                                        </TableCell>
+                                        <TableCell>
+                                            {scheduledInspection ? (
+                                                <div className="text-xs">
+                                                    <p>{format(scheduledInspection.scheduledDate, 'PPp')}</p>
+                                                    <p className="text-muted-foreground">{scheduledInspection.inspector}</p>
+                                                </div>
+                                            ) : <span className="text-muted-foreground">Not set</span>}
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            <div className="flex justify-end gap-2">
+                                                <Button size="icon" variant="outline" className="h-8 w-8" onClick={(e) => { e.stopPropagation(); updateRegistrationStatus(reg.id, 'Approved') }}>
+                                                    <Check className="h-4 w-4" />
+                                                    <span className="sr-only">Approve</span>
+                                                </Button>
+                                                <Button size="icon" variant="destructive" className="h-8 w-8" onClick={(e) => { e.stopPropagation(); updateRegistrationStatus(reg.id, 'Rejected') }}>
+                                                    <X className="h-4 w-4" />
+                                                    <span className="sr-only">Reject</span>
+                                                </Button>
                                             </div>
-                                        ) : <span className="text-muted-foreground">Not set</span>}
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        <div className="flex justify-end gap-2">
-                                            <Button size="icon" variant="outline" className="h-8 w-8" onClick={(e) => { e.stopPropagation(); updateRegistrationStatus(reg.id, 'Approved') }}>
-                                                <Check className="h-4 w-4" />
-                                                <span className="sr-only">Approve</span>
-                                            </Button>
-                                            <Button size="icon" variant="destructive" className="h-8 w-8" onClick={(e) => { e.stopPropagation(); updateRegistrationStatus(reg.id, 'Rejected') }}>
-                                                <X className="h-4 w-4" />
-                                                <span className="sr-only">Reject</span>
-                                            </Button>
-                                        </div>
-                                    </TableCell>
-                                </TableRow>
-                                )
+                                        </TableCell>
+                                    </TableRow>
+                                );
+
+                                if (isMobile) {
+                                    return (
+                                        <DialogTrigger asChild key={reg.id}>{rowContent}</DialogTrigger>
+                                    )
+                                }
+
+                                return rowContent;
                             })
                         ) : (
                             <TableRow>
@@ -631,9 +860,9 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
                     </div>
                 </CardContent>
                 <CardFooter>
-                    <div className="flex justify-between items-center text-sm text-muted-foreground w-full">
-                        <p>{t("Showing ")}{paginatedData.length}{t(" of ")}{filteredData.length}{t(" records")}</p>
-                        <div className="flex items-center gap-2">
+                    <div className="flex flex-col sm:flex-row justify-between items-center text-sm text-muted-foreground w-full gap-2">
+                        <p className="order-2 sm:order-1">{t("Showing ")}{paginatedData.length}{t(" of ")}{filteredData.length}{t(" records")}</p>
+                        <div className="flex items-center gap-2 order-1 sm:order-2">
                              <Button variant="outline" size="sm" onClick={handlePrevPage} disabled={currentPage === 1}>{'<'}</Button>
                             <Button variant="outline" size="sm">{currentPage}</Button>
                             <Button variant="outline" size="sm" onClick={handleNextPage} disabled={currentPage === totalPages}>{'>'}</Button>
@@ -642,222 +871,13 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
                 </CardFooter>
             </Card>
         </div>
-        <div className='space-y-4 md:col-span-2'>
-            {selectedRegistration ? (
-                 
-                <Card className="overflow-hidden">
-                    <CardHeader>
-                        <div className="flex items-start justify-between gap-4">
-                            <div className="flex items-start gap-4">
-                                <Avatar className="h-20 w-20">
-                                    <AvatarImage src={getOwnerAvatar(selectedRegistration.ownerId)} alt={selectedRegistration.ownerName} />
-                                    <AvatarFallback>{selectedRegistration.ownerName ? selectedRegistration.ownerName.charAt(0) : 'U'}</AvatarFallback>
-                                </Avatar>
-                                <div className="grid gap-0.5">
-                                    <p className="font-bold text-lg">{selectedRegistration.ownerName || "Unknown Owner"}</p>
-                                    <p className="text-sm text-muted-foreground">{selectedRegistration.id}</p>
-                                </div>
-                            </div>
-                        </div>
-                    </CardHeader>
-                    <CardContent className="p-6 pt-0 space-y-4 text-sm">
-                        <div className="text-muted-foreground space-y-2">
-                             <div className="flex items-center gap-2">
-                                <Mail className="h-4 w-4"/>
-                                <span>{selectedRegistration.email}</span>
-                            </div>
-                                <div className="flex items-center gap-2">
-                                <Phone className="h-4 w-4"/>
-                                <span>{selectedRegistration.contact}</span>
-                            </div>
-                                <div className="flex items-center gap-2">
-                                <Home className="h-4 w-4"/>
-                                <span>{selectedRegistration.address}</span>
-                            </div>
-                        </div>
-
-                        <Separator/>
-                        
-                         <div>
-                            <h4 className="font-semibold mb-2 text-foreground">{t("Verification Status")}</h4>
-                             <div className='grid grid-cols-2 gap-2'>
-                                <Link href={`/admin/verification?name=${encodeURIComponent(selectedRegistration.ownerName)}`} passHref>
-                                    <Badge variant={selectedRegistration.boatrVerified ? 'default' : 'destructive'} className='gap-1 w-full justify-center cursor-pointer'>
-                                        {selectedRegistration.boatrVerified ? <ShieldCheck className="h-3.5 w-3.5"/> : <ShieldX className="h-3.5 w-3.5"/>}
-                                        {t(selectedRegistration.boatrVerified ? 'BoatR Verified' : 'BoatR Unverified')}
-                                    </Badge>
-                                </Link>
-                                <Link href={`/admin/verification?name=${encodeURIComponent(selectedRegistration.ownerName)}`} passHref>
-                                     <Badge variant={selectedRegistration.fishrVerified ? 'default' : 'destructive'} className='gap-1 w-full justify-center cursor-pointer'>
-                                        {selectedRegistration.fishrVerified ? <ShieldCheck className="h-3.5 w-3.5"/> : <ShieldX className="h-3.5 w-3.5"/>}
-                                        {t(selectedRegistration.fishrVerified ? 'FishR Verified' : 'FishR Unverified')}
-                                    </Badge>
-                                </Link>
-                             </div>
-                        </div>
-                        
-                         <div>
-                            <h4 className="font-semibold mb-2 text-foreground">{t("Gear/Vessel Photos")}</h4>
-                            {selectedRegistration.photos && selectedRegistration.photos.length > 0 ? (
-                                <Carousel className="w-full">
-                                <CarouselContent>
-                                    {selectedRegistration.photos.map((photo, index) => (
-                                    <CarouselItem key={index}>
-                                        <div className="p-1">
-                                        <Card>
-                                            <CardContent className="flex aspect-video items-center justify-center p-0">
-                                                <Image src={photo} width={400} height={225} alt={`Registered Photo ${index + 1}`} className="rounded-md object-cover"/>
-                                            </CardContent>
-                                        </Card>
-                                        </div>
-                                    </CarouselItem>
-                                    ))}
-                                </CarouselContent>
-                                <CarouselPrevious className="-left-4"/>
-                                <CarouselNext className="-right-4" />
-                                </Carousel>
-                            ) : (
-                                <div className='text-center text-muted-foreground p-4 border-dashed border rounded-md'>{t("No photos uploaded.")}</div>
-                            )}
-                        </div>
-                         <div>
-                            <p className="text-xs text-muted-foreground">{t("Type")}</p>
-                            <p className="font-medium">{t(selectedRegistration.type)}</p>
-                        </div>
-                        
-                        <div className="grid gap-2">
-                            <div>
-                                <p className="text-xs text-muted-foreground">{t("Status")}</p>
-                                <div className="flex items-center gap-2">
-                                    <Badge variant={getStatusBadgeVariant(selectedRegistration.status)} className="capitalize text-sm">{t(selectedRegistration.status)}</Badge>
-                                    <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                            <Button variant="ghost" size="icon" className="h-8 w-8">
-                                                <MoreHorizontal className='h-4 w-4'/>
-                                            </Button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="end">
-                                            <DropdownMenuLabel>Change Status</DropdownMenuLabel>
-                                            <DropdownMenuItem onSelect={() => updateRegistrationStatus(selectedRegistration.id, 'Approved')}>{t("Approve")}</DropdownMenuItem>
-                                            <DropdownMenuItem onSelect={() => updateRegistrationStatus(selectedRegistration.id, 'Rejected')}>{t("Reject")}</DropdownMenuItem>
-                                        </DropdownMenuContent>
-                                    </DropdownMenu>
-                                </div>
-                            </div>
-
-                            <div>
-                                <p className="text-xs text-muted-foreground">{t("Registration Date")}</p>
-                                <p className="font-medium">{selectedRegistration.registrationDate}</p>
-                            </div>
-                            {selectedRegistration.history.find(h => h.action === 'Approved') && (
-                                <div>
-                                    <p className="text-xs text-muted-foreground">{t("Approval Date")}</p>
-                                    <p className="font-medium">{selectedRegistration.history.find(h => h.action === 'Approved')?.date}</p>
-                                </div>
-                            )}
-                            {selectedRegistration.status === 'Approved' && (
-                                <div>
-                                    <p className="text-xs text-muted-foreground">{t("Expiration Date")}</p>
-                                    <p className="font-medium">{selectedRegistration.expiryDate}</p>
-                                </div>
-                            )}
-                        </div>
-
-                        <div>
-                            <h4 className='font-semibold mb-2 text-foreground'>{t("History Log")}</h4>
-                            <div className="space-y-2 text-sm text-muted-foreground border-l-2 border-primary/20 pl-4">
-                                {selectedRegistration.history.map((log, index) => {
-                                    const Icon = log.action === 'Inspected' ? CalendarIcon : log.action === 'Renewed' ? RefreshCcw : FilePen;
-                                    return (
-                                        <div key={index} className='flex items-start gap-3 relative'>
-                                             <div className="absolute -left-[27px] mt-1 flex h-5 w-5 items-center justify-center rounded-full bg-primary/20">
-                                                <Icon className='h-3 w-3 text-primary' />
-                                             </div>
-                                            <span>{t(log.action)}{t(" on ")}{log.date}{t(" by ")}{log.actor}</span>
-                                        </div>
-                                    )
-                                })}
-                            </div>
-                        </div>
-                    </CardContent>    
-                    <CardFooter className="flex flex-col items-stretch gap-2 p-6 pt-0">
-                         <div className="flex gap-2 w-full">
-                            <Popover>
-                                <PopoverTrigger asChild>
-                                    <Button 
-                                        variant={"outline"} 
-                                        className={cn(
-                                            "w-full justify-start text-left font-normal", 
-                                            !inspectionDates[selectedRegistration.id] && "text-muted-foreground",
-                                            submittedSchedules[selectedRegistration.id] && "bg-green-500/10 border-green-500/50 text-green-700 hover:bg-green-500/20"
-                                        )}
-                                    >
-                                        <CalendarIcon className="mr-2 h-4 w-4" />
-                                        {inspectionDates[selectedRegistration.id] ? format(inspectionDates[selectedRegistration.id]!, "PPP") : <span>{t("Schedule Inspection")}</span>}
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-auto p-0">
-                                    <Calendar 
-                                        mode="single"
-                                        selected={inspectionDates[selectedRegistration.id]}
-                                        onSelect={(date) => {
-                                            setInspectionDates(prev => ({...prev, [selectedRegistration.id]: date}));
-                                            setSubmittedSchedules(prev => ({...prev, [selectedRegistration.id]: false}));
-                                        }}
-                                        initialFocus
-                                    />
-                                </PopoverContent>
-                            </Popover>
-                            <Input
-                                type="time"
-                                className="w-32"
-                                value={inspectionTimes[selectedRegistration.id] || ''}
-                                onChange={(e) => {
-                                    setInspectionTimes(prev => ({...prev, [selectedRegistration.id]: e.target.value}));
-                                    setSubmittedSchedules(prev => ({...prev, [selectedRegistration.id]: false}));
-                                }}
-                            />
-                         </div>
-                         <div className="flex gap-2 w-full">
-                            <DialogTrigger asChild>
-                                <Button variant="outline" className='w-full justify-start text-left font-normal' onClick={() => setCurrentAssignee(inspectionAssignees[selectedRegistration.id] || '')}>
-                                    <UserPlus className="mr-2 h-4 w-4" />
-                                    {inspectionAssignees[selectedRegistration.id] || "Assign Inspector"}
-                                </Button>
-                            </DialogTrigger>
-                            <Button 
-                                size="icon"
-                                variant="secondary" 
-                                disabled={!inspectionDates[selectedRegistration.id] || submittedSchedules[selectedRegistration.id]} 
-                                onClick={() => handleScheduleSubmit(selectedRegistration)}
-                            >
-                                <Check className="h-4 w-4" />
-                                <span className="sr-only">Submit</span>
-                            </Button>
-                         </div>
-                         <Button 
-                            variant="ghost" 
-                            className='w-full justify-center'
-                            disabled={!inspectionDates[selectedRegistration.id]} 
-                            onClick={() => handleSendInspectionNotification(selectedRegistration)}
-                        >
-                            <Bell className="mr-2 h-4 w-4"/>
-                            {t("Notify")}
-                        </Button>
-                    </CardFooter>
-                </Card>
-                 
-            ) : (
-                <Card>
-                    <CardContent className='p-6 h-full flex flex-col items-center justify-center text-center'>
-                        <FileText className="h-12 w-12 text-muted-foreground" />
-                        <CardTitle className='mt-4'>{t("No Registration Selected")}</CardTitle>
-                        <CardDescription className='mt-2'>{t("Click on a registration from the list to view its details here.")}</CardDescription>
-                    </CardContent>
-                </Card>
-            )}
+        <div className='hidden md:block md:col-span-2'>
+          <DetailsPanel reg={selectedRegistration} />
         </div>
       </div>
+      <DialogContent className="md:hidden">
+        <DetailsPanel reg={selectedRegistration} />
+      </DialogContent>
     <AlertDialogContent>
         {scheduleConflict && (
             <>
