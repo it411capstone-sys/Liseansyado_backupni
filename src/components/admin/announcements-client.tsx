@@ -10,7 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
 import { collection, onSnapshot, query } from 'firebase/firestore';
-import { db, app } from '../../lib/firebase';
+import { db } from '../../lib/firebase';
 import { Fisherfolk } from '@/lib/types'; 
 import { getAuth, signInAnonymously } from 'firebase/auth';
 import { Loader2, Send, Search } from 'lucide-react';
@@ -30,7 +30,7 @@ export function AnnouncementsClient() {
 
     // Auth Initialization and Check
     useEffect(() => {
-        const auth = getAuth(app);
+        const auth = getAuth(db.app);
         
         const unsubscribe = auth.onAuthStateChanged(user => {
             if (user) {
@@ -104,7 +104,7 @@ export function AnnouncementsClient() {
         setIsLoading(true);
 
         const functions = getFunctions(db.app);
-        const sendSmsMessage = httpsCallable(functions, 'sendIprogTechSMS'); 
+        const sendSmsMessage = httpsCallable(functions, 'sendSms'); 
 
         const selectedRecipients = fisherfolk.filter(f => selectedFisherfolk[f.uid]);
 
@@ -128,8 +128,8 @@ export function AnnouncementsClient() {
             }
             
             return sendSmsMessage({ 
-                message: message, 
-                phoneNumber: cleanedPhoneNumber 
+                text: message, 
+                to: cleanedPhoneNumber 
             });
         });
 
