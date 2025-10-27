@@ -1,5 +1,4 @@
 
-
 'use client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useTranslation } from "@/contexts/language-context";
@@ -19,6 +18,7 @@ import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/use-auth";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 
 const createAuditLog = async (userId: string, userName: string, action: AuditLogAction, targetId: string, details?: any) => {
@@ -50,6 +50,8 @@ export default function AdminVerificationPage() {
     const [pendingStatuses, setPendingStatuses] = useState<Partial<Pick<VerificationSubmission, 'fishRStatus' | 'boatRStatus' | 'barangayCertStatus' | 'cedulaStatus'>>>({});
     const [sortOption, setSortOption] = useState<string>("date-desc");
     const [statusFilters, setStatusFilters] = useState<string[]>([]);
+    const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false);
+    const isMobile = useIsMobile();
 
 
     useEffect(() => {
@@ -96,9 +98,6 @@ export default function AdminVerificationPage() {
              if (user && userData) {
                 createAuditLog(user.uid, userData.displayName, 'ADMIN_VERIFICATION_SUBMISSION_VIEWED', selectedSubmission.id);
             }
-        } else if (sortedSubmissions.length > 0) {
-            // Auto-select the first item if nothing is selected
-            setSelectedSubmission(sortedSubmissions[0]);
         }
     }, [selectedSubmission, submissions, user, userData]);
 
@@ -168,6 +167,7 @@ export default function AdminVerificationPage() {
             });
 
             toast({ title, description: "The fisherfolk has been notified." });
+            setIsDetailsDialogOpen(false); // Close dialog on mobile
             
         } catch (error) {
             console.error("Error finalizing decision: ", error);
@@ -228,9 +228,9 @@ export default function AdminVerificationPage() {
                 )}
             </div>
             {idValue && <p className="text-xl font-bold">{idValue}</p>}
-            {docUrl && (
+            {docUrl && onDocView && (
                  <DialogTrigger asChild>
-                    <Button variant="outline" size="sm" className="w-full justify-start" onClick={() => onDocView && onDocView(docUrl)}>
+                    <Button variant="outline" size="sm" className="w-full justify-start" onClick={() => onDocView(docUrl)}>
                         <FileIcon className="mr-2 h-4 w-4" /> {t("View Document")}
                     </Button>
                 </DialogTrigger>
@@ -277,10 +277,75 @@ export default function AdminVerificationPage() {
     }, [submissions, statusFilters, sortOption, fisherfolk]);
     
     useEffect(() => {
-        if (!selectedSubmission && sortedSubmissions.length > 0) {
+        if (!isMobile && !selectedSubmission && sortedSubmissions.length > 0) {
             setSelectedSubmission(sortedSubmissions[0]);
         }
-    }, [sortedSubmissions, selectedSubmission]);
+    }, [sortedSubmissions, selectedSubmission, isMobile]);
+
+    const handleRowClick = (submission: VerificationSubmission) => {
+        setSelectedSubmission(submission);
+        if (isMobile) {
+            setIsDetailsDialogOpen(true);
+        }
+    };
+
+    const DetailsPanel = () => (
+        selectedSubmission ? (
+            <div className="space-y-4">
+                <div>
+                    <h3 className="text-lg font-semibold">{t("Submission Details")}</h3>
+                    <p className="text-sm text-muted-foreground">ID: {selectedSubmission.id}</p>
+                </div>
+                <VerificationItem 
+                    title="FishR ID Verification"
+                    idValue={selectedSubmission.fishRId}
+                    status={pendingStatuses.fishRStatus || 'Pending'}
+                    onApprove={() => handleStatusChange('fishR', 'Approved')}
+                    onReject={() => handleStatusChange('fishR', 'Rejected')}
+                    onReset={() => handleStatusChange('fishR', 'Pending')}
+                />
+                 <VerificationItem 
+                    title="BoatR ID Verification"
+                    idValue={selectedSubmission.boatRId}
+                    status={pendingStatuses.boatRStatus || 'Pending'}
+                    onApprove={() => handleStatusChange('boatR', 'Approved')}
+                    onReject={() => handleStatusChange('boatR', 'Rejected')}
+                    onReset={() => handleStatusChange('boatR', 'Pending')}
+                />
+                 <VerificationItem 
+                    title="Barangay Certificate"
+                    docUrl={selectedSubmission.barangayCertUrl}
+                    onDocView={handleViewDocument}
+                    status={pendingStatuses.barangayCertStatus || 'Pending'}
+                    onApprove={() => handleStatusChange('barangayCert', 'Approved')}
+                    onReject={() => handleStatusChange('barangayCert', 'Rejected')}
+                    onReset={() => handleStatusChange('barangayCert', 'Pending')}
+                />
+                  <VerificationItem 
+                    title="Cedula"
+                    docUrl={selectedSubmission.cedulaUrl}
+                    onDocView={handleViewDocument}
+                    status={pendingStatuses.cedulaStatus || 'Pending'}
+                    onApprove={() => handleStatusChange('cedula', 'Approved')}
+                    onReject={() => handleStatusChange('cedula', 'Rejected')}
+                    onReset={() => handleStatusChange('cedula', 'Pending')}
+                />
+                <Button className="w-full" size="lg" onClick={handleFinalizeDecision}>
+                    <ShieldCheck className="mr-2 h-4 w-4"/> {t("Finalize Decision")}
+                </Button>
+            </div>
+        ) : (
+        <Card className="h-full flex items-center justify-center">
+            <CardContent className="text-center p-6">
+                <FileText className="h-12 w-12 text-muted-foreground mx-auto" />
+                <h3 className="mt-4 text-lg font-semibold">{t("No Submission Selected")}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                    {t("Select a submission from the list to view details.")}
+                </p>
+            </CardContent>
+        </Card>
+        )
+    );
 
   return (
     <Dialog>
@@ -347,7 +412,7 @@ export default function AdminVerificationPage() {
                              return (
                              <TableRow 
                                 key={sub.id} 
-                                onClick={() => setSelectedSubmission(sub)} 
+                                onClick={() => handleRowClick(sub)} 
                                 className="cursor-pointer"
                                 data-state={selectedSubmission?.id === sub.id ? 'selected' : 'unselected'}
                             >
@@ -371,65 +436,18 @@ export default function AdminVerificationPage() {
                 </CardContent>
             </Card>
 
-            <div className="lg:col-span-2">
-                {selectedSubmission ? (
-                    <div className="space-y-4">
-                        <div>
-                            <h3 className="text-lg font-semibold">{t("Submission Details")}</h3>
-                            <p className="text-sm text-muted-foreground">ID: {selectedSubmission.id}</p>
-                        </div>
-                        <VerificationItem 
-                            title="FishR ID Verification"
-                            idValue={selectedSubmission.fishRId}
-                            status={pendingStatuses.fishRStatus || 'Pending'}
-                            onApprove={() => handleStatusChange('fishR', 'Approved')}
-                            onReject={() => handleStatusChange('fishR', 'Rejected')}
-                            onReset={() => handleStatusChange('fishR', 'Pending')}
-                        />
-                         <VerificationItem 
-                            title="BoatR ID Verification"
-                            idValue={selectedSubmission.boatRId}
-                            status={pendingStatuses.boatRStatus || 'Pending'}
-                            onApprove={() => handleStatusChange('boatR', 'Approved')}
-                            onReject={() => handleStatusChange('boatR', 'Rejected')}
-                            onReset={() => handleStatusChange('boatR', 'Pending')}
-                        />
-                         <VerificationItem 
-                            title="Barangay Certificate"
-                            docUrl={selectedSubmission.barangayCertUrl}
-                            onDocView={handleViewDocument}
-                            status={pendingStatuses.barangayCertStatus || 'Pending'}
-                            onApprove={() => handleStatusChange('barangayCert', 'Approved')}
-                            onReject={() => handleStatusChange('barangayCert', 'Rejected')}
-                            onReset={() => handleStatusChange('barangayCert', 'Pending')}
-                        />
-                          <VerificationItem 
-                            title="Cedula"
-                            docUrl={selectedSubmission.cedulaUrl}
-                            onDocView={handleViewDocument}
-                            status={pendingStatuses.cedulaStatus || 'Pending'}
-                            onApprove={() => handleStatusChange('cedula', 'Approved')}
-                            onReject={() => handleStatusChange('cedula', 'Rejected')}
-                            onReset={() => handleStatusChange('cedula', 'Pending')}
-                        />
-                        <Button className="w-full" size="lg" onClick={handleFinalizeDecision}>
-                            <ShieldCheck className="mr-2 h-4 w-4"/> {t("Finalize Decision")}
-                        </Button>
-                    </div>
-                ) : (
-                <Card className="h-full flex items-center justify-center">
-                    <CardContent className="text-center p-6">
-                        <FileText className="h-12 w-12 text-muted-foreground mx-auto" />
-                        <h3 className="mt-4 text-lg font-semibold">{t("No Submission Selected")}</h3>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            {t("Select a submission from the list to view details.")}
-                        </p>
-                    </CardContent>
-                </Card>
-                )}
+            <div className="lg:col-span-2 hidden md:block">
+                <DetailsPanel />
             </div>
         </div>
     </div>
+     <DialogContent className="md:hidden">
+        <DialogHeader>
+            <DialogTitle>Submission Details</DialogTitle>
+        </DialogHeader>
+        <DetailsPanel />
+     </DialogContent>
+
      <DialogContent>
         <DialogHeader>
             <DialogTitle>{t("Document Viewer")}</DialogTitle>
@@ -441,7 +459,3 @@ export default function AdminVerificationPage() {
     </Dialog>
   );
 }
-
-    
-
-    
