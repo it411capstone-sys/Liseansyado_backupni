@@ -440,12 +440,21 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
         <div className='space-y-4 md:col-span-3'>
             <Card>
                 <CardHeader>
-                    <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+                    <div className="space-y-4">
                         <div>
                             <CardTitle>{t("Registrations")}</CardTitle>
                             <CardDescription>{t("Manage and review all fisherfolk registrations.")}</CardDescription>
                         </div>
-                        <div className="flex gap-2">
+                        <div className="relative">
+                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                            <Input
+                                placeholder={t("Search by Owner or Vessel ID...")}
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="pl-8 w-full"
+                            />
+                        </div>
+                        <div className="flex flex-wrap gap-2">
                            <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                     <Button variant="outline" className="gap-1">
@@ -511,18 +520,9 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
                             </DropdownMenu>
                         </div>
                     </div>
-                     <div className="relative pt-4">
-                        <Search className="absolute left-2.5 top-6.5 h-4 w-4 text-muted-foreground" />
-                        <Input
-                            placeholder={t("Search by Owner or Vessel ID...")}
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            className="pl-8 w-full"
-                        />
-                    </div>
                 </CardHeader>
                 <CardContent>
-                    <div className="rounded-md border">
+                    <div className="rounded-md border overflow-x-auto">
                     <Table>
                         <TableHeader>
                         <TableRow>
