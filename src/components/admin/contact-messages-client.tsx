@@ -21,6 +21,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
 import { useAuth } from "@/hooks/use-auth";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { ScrollArea } from "../ui/scroll-area";
+
 
 const createAuditLog = async (userId: string, userName: string, action: AuditLogAction, targetId: string) => {
     try {
@@ -52,6 +55,7 @@ export function ContactMessagesClient() {
     const [replySubject, setReplySubject] = useState('');
     const [replyBody, setReplyBody] = useState('');
     const [isSending, setIsSending] = useState(false);
+    const isMobile = useIsMobile();
     
     useEffect(() => {
         const q = query(collection(db, "contactMessages"), orderBy("submittedAt", "desc"));
@@ -66,13 +70,13 @@ export function ContactMessagesClient() {
     }, []);
 
     useEffect(() => {
-        if (!selectedMessage && messages.length > 0) {
+        if (!isMobile && !selectedMessage && messages.length > 0) {
             setSelectedMessage(messages[0]);
         } else if (selectedMessage) {
             const updatedSelection = messages.find(m => m.id === selectedMessage.id);
             setSelectedMessage(updatedSelection || null);
         }
-    }, [messages, selectedMessage]);
+    }, [messages, selectedMessage, isMobile]);
 
     useEffect(() => {
         if (selectedMessage) {
@@ -175,172 +179,193 @@ export function ContactMessagesClient() {
         }
     }
 
+    const DetailsPanel = ({ message }: { message: ContactMessage | null }) => {
+        if (!message) {
+            return (
+                 <Card className="flex h-full items-center justify-center">
+                    <CardContent className="text-center p-6">
+                        <MessageSquare className="h-12 w-12 text-muted-foreground mx-auto" />
+                        <h3 className="mt-4 text-lg font-semibold">{t("No Message Selected")}</h3>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            {t("Select a message from the list to view its details.")}
+                        </p>
+                    </CardContent>
+                </Card>
+            );
+        }
 
-  return (
-    <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-       <Card className="lg:col-span-2">
-        <CardHeader>
-          <CardTitle>{t("Contact Form Queries")}</CardTitle>
-          <CardDescription>{t("View and manage messages submitted through the website's contact form.")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-            <div className="flex items-center gap-2 pb-4">
-                <div className="relative flex-1">
-                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                    placeholder={t("Search by name, email, or subject...")}
-                    value={searchTerm}
-                    onChange={handleSearchChange}
-                    className="pl-8"
-                    />
-                </div>
-                <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button variant="outline" className="gap-1">
-                    <ListFilter className="h-3.5 w-3.5" />
-                    <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">{t("Filter")}</span>
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                    <DropdownMenuLabel>{t("Filter by Status")}</DropdownMenuLabel>
-                    {(['New', 'Read', 'Archived'] as const).map(status => (
-                        <DropdownMenuCheckboxItem 
-                            key={status}
-                            checked={statusFilters.includes(status)}
-                            onCheckedChange={() => handleStatusFilterChange(status)}
-                        >
-                            {t(status)}
-                        </DropdownMenuCheckboxItem>
-                    ))}
-                </DropdownMenuContent>
-                </DropdownMenu>
-            </div>
-            <div className="rounded-md border">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>{t("From")}</TableHead>
-                            <TableHead>{t("Status")}</TableHead>
-                            <TableHead>{t("Subject")}</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {filteredMessages.map(message => (
-                            <TableRow 
-                                key={message.id}
-                                onClick={() => handleRowClick(message)}
-                                className="cursor-pointer"
-                                data-state={selectedMessage?.id === message.id ? 'selected' : ''}
-                            >
-                                <TableCell>
-                                    <div className="font-medium">{message.name}</div>
-                                    <div className="text-xs text-muted-foreground">{message.email}</div>
-                                </TableCell>
-                                <TableCell>
-                                    <Badge variant={getStatusVariant(message.status)}>
+        return (
+             <Card>
+                <CardHeader>
+                    <CardTitle>{t("Message Details")}</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <div>
+                        <p className="text-sm text-muted-foreground">Subject</p>
+                        <p className="font-semibold">{t(message.subject)}</p>
+                    </div>
+                    <Separator />
+                    <div className="grid grid-cols-2 gap-4">
+                        <div>
+                            <p className="text-sm text-muted-foreground">From</p>
+                            <p>{message.name}</p>
+                            <p className="text-xs text-muted-foreground">{message.email}</p>
+                        </div>
+                        <div>
+                            <p className="text-sm text-muted-foreground">Date Submitted</p>
+                            <p>{formatDistanceToNow(new Date(message.submittedAt), { addSuffix: true })}</p>
+                        </div>
+                        <div>
+                            <p className="text-sm text-muted-foreground">Status</p>
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Badge variant={getStatusVariant(message.status)} className="cursor-pointer">
                                         {t(message.status)}
                                     </Badge>
-                                </TableCell>
-                                <TableCell className="font-medium">{t(message.subject)}</TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            </div>
-        </CardContent>
-      </Card>
-        <div className="lg:col-span-1">
-        {selectedMessage ? (
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("Message Details")}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <p className="text-sm text-muted-foreground">Subject</p>
-                <p className="font-semibold">{t(selectedMessage.subject)}</p>
-              </div>
-              <Separator />
-              <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <p className="text-sm text-muted-foreground">From</p>
-                    <p>{selectedMessage.name}</p>
-                    <p className="text-xs text-muted-foreground">{selectedMessage.email}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Date Submitted</p>
-                    <p>{formatDistanceToNow(new Date(selectedMessage.submittedAt), { addSuffix: true })}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Status</p>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                             <Badge variant={getStatusVariant(selectedMessage.status)} className="cursor-pointer">
-                                {t(selectedMessage.status)}
-                            </Badge>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent>
-                            <DropdownMenuLabel>{t("Change Status")}</DropdownMenuLabel>
-                            <DropdownMenuItem onSelect={() => handleStatusChange(selectedMessage.id, 'New')}>{t("New")}</DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => handleStatusChange(selectedMessage.id, 'Read')}>{t("Read")}</DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => handleStatusChange(selectedMessage.id, 'Archived')}>{t("Archived")}</DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-              </div>
-              <Separator />
-              <div>
-                <p className="text-sm text-muted-foreground">Message</p>
-                <p className="whitespace-pre-wrap">{t(selectedMessage.message)}</p>
-              </div>
-              <Separator />
-              <div className="flex gap-2">
-                <Dialog open={isReplyDialogOpen} onOpenChange={setIsReplyDialogOpen}>
-                    <DialogTrigger asChild>
-                        <Button>
-                            <Mail className="mr-2 h-4 w-4" /> Reply via Email
-                        </Button>
-                    </DialogTrigger>
-                    <DialogContent className="sm:max-w-[625px]">
-                        <DialogHeader>
-                            <DialogTitle>Reply to {selectedMessage.name}</DialogTitle>
-                            <DialogDescription>
-                                Your email will be sent from liseansyado.helpdesk@gmail.com
-                            </DialogDescription>
-                        </DialogHeader>
-                        <div className="grid gap-4 py-4">
-                            <div className="grid gap-2">
-                                <Label htmlFor="reply-subject">Subject</Label>
-                                <Input id="reply-subject" value={replySubject} onChange={e => setReplySubject(e.target.value)} />
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="reply-body">Message</Label>
-                                <Textarea id="reply-body" value={replyBody} onChange={e => setReplyBody(e.target.value)} rows={10} />
-                            </div>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent>
+                                    <DropdownMenuLabel>{t("Change Status")}</DropdownMenuLabel>
+                                    <DropdownMenuItem onSelect={() => handleStatusChange(message.id, 'New')}>{t("New")}</DropdownMenuItem>
+                                    <DropdownMenuItem onSelect={() => handleStatusChange(message.id, 'Read')}>{t("Read")}</DropdownMenuItem>
+                                    <DropdownMenuItem onSelect={() => handleStatusChange(message.id, 'Archived')}>{t("Archived")}</DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
                         </div>
-                        <Button onClick={handleSendReply} disabled={isSending}>
-                            {isSending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            <Send className="mr-2 h-4 w-4"/> Send Email
+                    </div>
+                    <Separator />
+                    <div>
+                        <p className="text-sm text-muted-foreground">Message</p>
+                        <p className="whitespace-pre-wrap">{t(message.message)}</p>
+                    </div>
+                    <Separator />
+                    <div className="flex gap-2">
+                        <Dialog open={isReplyDialogOpen} onOpenChange={setIsReplyDialogOpen}>
+                            <DialogTrigger asChild>
+                                <Button>
+                                    <Mail className="mr-2 h-4 w-4" /> Reply via Email
+                                </Button>
+                            </DialogTrigger>
+                            <DialogContent className="sm:max-w-[625px]">
+                                <DialogHeader>
+                                    <DialogTitle>Reply to {message.name}</DialogTitle>
+                                    <DialogDescription>
+                                        Your email will be sent from liseansyado.helpdesk@gmail.com
+                                    </DialogDescription>
+                                </DialogHeader>
+                                <div className="grid gap-4 py-4">
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="reply-subject">Subject</Label>
+                                        <Input id="reply-subject" value={replySubject} onChange={e => setReplySubject(e.target.value)} />
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="reply-body">Message</Label>
+                                        <Textarea id="reply-body" value={replyBody} onChange={e => setReplyBody(e.target.value)} rows={10} />
+                                    </div>
+                                </div>
+                                <Button onClick={handleSendReply} disabled={isSending}>
+                                    {isSending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                    <Send className="mr-2 h-4 w-4"/> Send Email
+                                </Button>
+                            </DialogContent>
+                        </Dialog>
+                    </div>
+                </CardContent>
+            </Card>
+        );
+    }
+
+  return (
+    <Dialog>
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <Card className="lg:col-span-2">
+            <CardHeader>
+            <CardTitle>{t("Contact Form Queries")}</CardTitle>
+            <CardDescription>{t("View and manage messages submitted through the website's contact form.")}</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <div className="flex items-center gap-2 pb-4">
+                    <div className="relative flex-1">
+                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                        <Input
+                        placeholder={t("Search by name, email, or subject...")}
+                        value={searchTerm}
+                        onChange={handleSearchChange}
+                        className="pl-8"
+                        />
+                    </div>
+                    <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" className="gap-1">
+                        <ListFilter className="h-3.5 w-3.5" />
+                        <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">{t("Filter")}</span>
                         </Button>
-                    </DialogContent>
-                </Dialog>
-              </div>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>{t("Filter by Status")}</DropdownMenuLabel>
+                        {(['New', 'Read', 'Archived'] as const).map(status => (
+                            <DropdownMenuCheckboxItem 
+                                key={status}
+                                checked={statusFilters.includes(status)}
+                                onCheckedChange={() => handleStatusFilterChange(status)}
+                            >
+                                {t(status)}
+                            </DropdownMenuCheckboxItem>
+                        ))}
+                    </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
+                <div className="rounded-md border">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>{t("From")}</TableHead>
+                                <TableHead>{t("Status")}</TableHead>
+                                <TableHead>{t("Subject")}</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {filteredMessages.map(message => {
+                                const rowContent = (
+                                    <TableRow 
+                                        key={message.id}
+                                        onClick={() => handleRowClick(message)}
+                                        className="cursor-pointer"
+                                        data-state={selectedMessage?.id === message.id ? 'selected' : ''}
+                                    >
+                                        <TableCell>
+                                            <div className="font-medium">{message.name}</div>
+                                            <div className="text-xs text-muted-foreground">{message.email}</div>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Badge variant={getStatusVariant(message.status)}>
+                                                {t(message.status)}
+                                            </Badge>
+                                        </TableCell>
+                                        <TableCell className="font-medium">{t(message.subject)}</TableCell>
+                                    </TableRow>
+                                );
+                                if (isMobile) {
+                                    return <DialogTrigger asChild key={message.id}>{rowContent}</DialogTrigger>;
+                                }
+                                return rowContent;
+                            })}
+                        </TableBody>
+                    </Table>
+                </div>
             </CardContent>
-          </Card>
-        ) : (
-          <Card className="flex h-full items-center justify-center">
-            <CardContent className="text-center p-6">
-                <MessageSquare className="h-12 w-12 text-muted-foreground mx-auto" />
-                <h3 className="mt-4 text-lg font-semibold">{t("No Message Selected")}</h3>
-                <p className="mt-1 text-sm text-muted-foreground">
-                    {t("Select a message from the list to view its details.")}
-                </p>
-            </CardContent>
-          </Card>
-        )}
-      </div>
-    </div>
+        </Card>
+        <div className="hidden md:block lg:col-span-1">
+            <DetailsPanel message={selectedMessage} />
+        </div>
+        </div>
+        <DialogContent className="md:hidden">
+             <DialogHeader>
+                <DialogTitle>Message Details</DialogTitle>
+            </DialogHeader>
+            <ScrollArea className="max-h-[80vh]">
+                <DetailsPanel message={selectedMessage} />
+            </ScrollArea>
+        </DialogContent>
+    </Dialog>
   );
 }
-
-    
