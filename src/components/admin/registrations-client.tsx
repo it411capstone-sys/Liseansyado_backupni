@@ -1,5 +1,4 @@
 
-
 'use client';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
@@ -667,140 +666,139 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
     );
   };
 
-
   return (
-    <Dialog>
-    <AlertDialog open={!!scheduleConflict} onOpenChange={(open) => {
-        if (!open) {
-            setScheduleConflict(null);
-        }
-    }}>
-    <div className='space-y-4'>
-      <div className="grid md:grid-cols-5 gap-8">
-        <div className='space-y-4 md:col-span-3'>
-            <Card>
-                <CardHeader>
-                    <div className="space-y-4">
-                        <div>
-                            <CardTitle>{t("Registrations")}</CardTitle>
-                            <CardDescription>{t("Manage and review all fisherfolk registrations.")}</CardDescription>
-                        </div>
-                        <div className="space-y-2">
-                             <div className="relative">
-                                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                                <Input
-                                    placeholder={t("Search by Owner or Vessel ID...")}
-                                    value={searchTerm}
-                                    onChange={(e) => {
-                                        setSearchTerm(e.target.value);
-                                        setCurrentPage(1);
-                                    }}
-                                    className="pl-8 w-full"
-                                />
+    <>
+      <Dialog>
+        <div className='space-y-4'>
+          <div className="grid md:grid-cols-5 gap-8">
+            <div className='space-y-4 md:col-span-3'>
+                <Card>
+                    <CardHeader>
+                        <div className="space-y-4">
+                            <div>
+                                <CardTitle>{t("Registrations")}</CardTitle>
+                                <CardDescription>{t("Manage and review all fisherfolk registrations.")}</CardDescription>
                             </div>
-                            <div className="flex flex-wrap gap-2">
-                               <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <Button variant="outline" className="gap-1">
-                                            <ListFilter className="h-4 w-4" />
-                                            <span>{t("Status")}</span>
-                                        </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
-                                        <DropdownMenuLabel>{t("Filter by Status")}</DropdownMenuLabel>
-                                        {allStatuses.map(status => (
+                            <div className="space-y-2">
+                                <div className="relative">
+                                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                    <Input
+                                        placeholder={t("Search by Owner or Vessel ID...")}
+                                        value={searchTerm}
+                                        onChange={(e) => {
+                                            setSearchTerm(e.target.value);
+                                            setCurrentPage(1);
+                                        }}
+                                        className="pl-8 w-full"
+                                    />
+                                </div>
+                                <div className="flex flex-wrap gap-2">
+                                  <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button variant="outline" className="gap-1">
+                                                <ListFilter className="h-4 w-4" />
+                                                <span>{t("Status")}</span>
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end">
+                                            <DropdownMenuLabel>{t("Filter by Status")}</DropdownMenuLabel>
+                                            {allStatuses.map(status => (
+                                                <DropdownMenuCheckboxItem
+                                                    key={status}
+                                                    checked={statusFilters.includes(status)}
+                                                    onCheckedChange={() => handleStatusFilterChange(status)}
+                                                >
+                                                    {t(status)}
+                                                </DropdownMenuCheckboxItem>
+                                            ))}
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button variant="outline" className="gap-1">
+                                                <MapPin className="h-4 w-4" />
+                                                <span>{t("Barangay")}</span>
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end">
+                                            <DropdownMenuLabel>{t("Filter by Barangay")}</DropdownMenuLabel>
+                                            {cantilanBarangays.map(barangay => (
+                                                <DropdownMenuCheckboxItem
+                                                    key={barangay}
+                                                    checked={barangayFilters.includes(barangay)}
+                                                    onCheckedChange={() => handleBarangayFilterChange(barangay)}
+                                                >
+                                                    {t(barangay)}
+                                                </DropdownMenuCheckboxItem>
+                                            ))}
+                                            <DropdownMenuSeparator />
                                             <DropdownMenuCheckboxItem
-                                                key={status}
-                                                checked={statusFilters.includes(status)}
-                                                onCheckedChange={() => handleStatusFilterChange(status)}
+                                                key="outside"
+                                                checked={barangayFilters.includes("Outside Cantilan")}
+                                                onCheckedChange={() => handleBarangayFilterChange("Outside Cantilan")}
                                             >
-                                                {t(status)}
+                                                {t("Outside Cantilan")}
                                             </DropdownMenuCheckboxItem>
-                                        ))}
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <Button variant="outline" className="gap-1">
-                                            <MapPin className="h-4 w-4" />
-                                            <span>{t("Barangay")}</span>
-                                        </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
-                                        <DropdownMenuLabel>{t("Filter by Barangay")}</DropdownMenuLabel>
-                                        {cantilanBarangays.map(barangay => (
-                                            <DropdownMenuCheckboxItem
-                                                key={barangay}
-                                                checked={barangayFilters.includes(barangay)}
-                                                onCheckedChange={() => handleBarangayFilterChange(barangay)}
-                                            >
-                                                {t(barangay)}
-                                            </DropdownMenuCheckboxItem>
-                                        ))}
-                                        <DropdownMenuSeparator />
-                                         <DropdownMenuCheckboxItem
-                                            key="outside"
-                                            checked={barangayFilters.includes("Outside Cantilan")}
-                                            onCheckedChange={() => handleBarangayFilterChange("Outside Cantilan")}
-                                        >
-                                            {t("Outside Cantilan")}
-                                        </DropdownMenuCheckboxItem>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <Button variant="outline" className="gap-1">
-                                            <ArrowUpDown className="h-4 w-4" />
-                                            <span>{t("Arrange by")}</span>
-                                        </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
-                                        <DropdownMenuLabel>{t("Sort by")}</DropdownMenuLabel>
-                                        <DropdownMenuItem onSelect={() => setSortOption('date-desc')}>{t("Date: Newest")}</DropdownMenuItem>
-                                        <DropdownMenuItem onSelect={() => setSortOption('date-asc')}>{t("Date: Oldest")}</DropdownMenuItem>
-                                        <DropdownMenuItem onSelect={() => setSortOption('owner-asc')}>{t("Owner: A-Z")}</DropdownMenuItem>
-                                        <DropdownMenuItem onSelect={() => setSortOption('owner-desc')}>{t("Owner: Z-A")}</DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button variant="outline" className="gap-1">
+                                                <ArrowUpDown className="h-4 w-4" />
+                                                <span>{t("Arrange by")}</span>
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end">
+                                            <DropdownMenuLabel>{t("Sort by")}</DropdownMenuLabel>
+                                            <DropdownMenuItem onSelect={() => setSortOption('date-desc')}>{t("Date: Newest")}</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => setSortOption('date-asc')}>{t("Date: Oldest")}</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => setSortOption('owner-asc')}>{t("Owner: A-Z")}</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => setSortOption('owner-desc')}>{t("Owner: Z-A")}</DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                </div>
                             </div>
                         </div>
-                    </div>
-                </CardHeader>
-                <CardContent>
-                    <div className="rounded-md border overflow-x-auto">
-                    <Table>
-                        <TableHeader>
-                        <TableRow>
-                            <TableHead>{t("Owner Name")}</TableHead>
-                            <TableHead>{t("Vessel/Gear ID")}</TableHead>
-                            <TableHead>{t("Status")}</TableHead>
-                            <TableHead>{t("Inspection Details")}</TableHead>
-                            <TableHead className="text-right">{t("Actions")}</TableHead>
-                        </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                        {paginatedData.length > 0 ? (
-                            paginatedData.map((reg) => {
-                                const scheduledInspection = inspections.find(insp => insp.registrationId === reg.id);
-                                const expiryDate = new Date(reg.expiryDate);
-                                const today = new Date();
-                                today.setHours(0,0,0,0);
-                                const threeMonthsFromNow = new Date();
-                                threeMonthsFromNow.setMonth(new Date().getMonth() + 3);
-                                
-                                let currentStatus: Registration['status'] | 'Expiring' | 'Expired' = reg.status;
-                                let isExpiring = false;
-                                
-                                if (expiryDate < today) {
-                                    currentStatus = 'Expired';
-                                } else if (reg.status === 'Approved' && expiryDate > today && expiryDate <= threeMonthsFromNow) {
-                                    currentStatus = 'Expiring';
-                                    isExpiring = true;
-                                }
+                    </CardHeader>
+                    <CardContent>
+                        <div className="rounded-md border overflow-x-auto">
+                        <Table>
+                            <TableHeader>
+                            <TableRow>
+                                <TableHead>{t("Owner Name")}</TableHead>
+                                <TableHead>{t("Vessel/Gear ID")}</TableHead>
+                                <TableHead>{t("Status")}</TableHead>
+                                <TableHead>{t("Inspection Details")}</TableHead>
+                                <TableHead className="text-right">{t("Actions")}</TableHead>
+                            </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                            {paginatedData.length > 0 ? (
+                                paginatedData.map((reg) => {
+                                    const scheduledInspection = inspections.find(insp => insp.registrationId === reg.id);
+                                    const expiryDate = new Date(reg.expiryDate);
+                                    const today = new Date();
+                                    today.setHours(0,0,0,0);
+                                    const threeMonthsFromNow = new Date();
+                                    threeMonthsFromNow.setMonth(new Date().getMonth() + 3);
+                                    
+                                    let currentStatus: Registration['status'] | 'Expiring' | 'Expired' = reg.status;
+                                    let isExpiring = false;
+                                    
+                                    if (expiryDate < today) {
+                                        currentStatus = 'Expired';
+                                    } else if (reg.status === 'Approved' && expiryDate > today && expiryDate <= threeMonthsFromNow) {
+                                        currentStatus = 'Expiring';
+                                        isExpiring = true;
+                                    }
 
-                                const rowContent = (
-                                    <React.Fragment key={reg.id}>
-                                        <TableRow onClick={() => handleSelectRegistration(reg)} className='cursor-pointer' data-state={selectedRegistration?.id === reg.id && 'selected'}>
+                                    const rowContent = (
+                                        <TableRow 
+                                            key={reg.id} 
+                                            onClick={() => handleSelectRegistration(reg)}
+                                            className="cursor-pointer"
+                                            data-state={selectedRegistration?.id === reg.id ? 'selected' : 'unselected'}
+                                        >
                                             <TableCell className="font-medium flex items-center gap-2">
                                                 <Avatar className="h-8 w-8">
                                                     <AvatarImage src={getOwnerAvatar(reg.ownerId)} alt={reg.ownerName || 'U'} />
@@ -835,65 +833,69 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
                                                 </div>
                                             </TableCell>
                                         </TableRow>
-                                        {isMobile && selectedRegistration?.id === reg.id && (
-                                            <TableRow>
-                                                <TableCell colSpan={5}>
-                                                    <DetailsPanel reg={selectedRegistration} />
-                                                </TableCell>
-                                            </TableRow>
-                                        )}
-                                    </React.Fragment>
-                                );
-                                
-                                return rowContent;
-                            })
-                        ) : (
-                            <TableRow>
-                                <TableCell colSpan={7} className="h-24 text-center">
-                                    {t("No results found.")}
-                                </TableCell>
-                            </TableRow>
-                        )}
-                        </TableBody>
-                    </Table>
-                    </div>
-                </CardContent>
-                <CardFooter>
-                    <div className="flex flex-col sm:flex-row justify-between items-center text-sm text-muted-foreground w-full gap-2">
-                        <p className="order-2 sm:order-1">{t("Showing ")}{paginatedData.length}{t(" of ")}{filteredData.length}{t(" records")}</p>
-                        <div className="flex items-center gap-2 order-1 sm:order-2">
-                             <Button variant="outline" size="sm" onClick={handlePrevPage} disabled={currentPage === 1}>{'<'}</Button>
-                            <Button variant="outline" size="sm">{currentPage}</Button>
-                            <Button variant="outline" size="sm" onClick={handleNextPage} disabled={currentPage === totalPages}>{'>'}</Button>
+                                    );
+                                    
+                                    if (isMobile) {
+                                      return (
+                                        <DialogTrigger asChild key={reg.id}>{rowContent}</DialogTrigger>
+                                      );
+                                    }
+
+                                    return rowContent;
+                                })
+                            ) : (
+                                <TableRow>
+                                    <TableCell colSpan={7} className="h-24 text-center">
+                                        {t("No results found.")}
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                            </TableBody>
+                        </Table>
                         </div>
-                    </div>
-                </CardFooter>
-            </Card>
+                    </CardContent>
+                    <CardFooter>
+                        <div className="flex flex-col sm:flex-row justify-between items-center text-sm text-muted-foreground w-full gap-2">
+                            <p className="order-2 sm:order-1">{t("Showing ")}{paginatedData.length}{t(" of ")}{filteredData.length}{t(" records")}</p>
+                            <div className="flex items-center gap-2 order-1 sm:order-2">
+                                <Button variant="outline" size="sm" onClick={handlePrevPage} disabled={currentPage === 1}>{'<'}</Button>
+                                <Button variant="outline" size="sm">{currentPage}</Button>
+                                <Button variant="outline" size="sm" onClick={handleNextPage} disabled={currentPage === totalPages}>{'>'}</Button>
+                            </div>
+                        </div>
+                    </CardFooter>
+                </Card>
+            </div>
+            <div className='hidden md:block md:col-span-2'>
+              <DetailsPanel reg={selectedRegistration} />
+            </div>
+          </div>
         </div>
-        <div className='hidden md:block md:col-span-2'>
+        <AlertDialog open={!!scheduleConflict} onOpenChange={(open) => {
+            if (!open) {
+                setScheduleConflict(null);
+            }
+        }}>
+            {scheduleConflict && (
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Schedule Conflict</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {conflictMessage}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogAction onClick={() => setScheduleConflict(null)}>
+                            OK
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            )}
+        </AlertDialog>
+        <DialogContent className="md:hidden">
           <DetailsPanel reg={selectedRegistration} />
-        </div>
-      </div>
-    <AlertDialogContent>
-        {scheduleConflict && (
-            <>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>Schedule Conflict</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        {conflictMessage}
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogAction onClick={() => setScheduleConflict(null)}>
-                        OK
-                    </AlertDialogAction>
-                </AlertDialogFooter>
-            </>
-        )}
-    </AlertDialogContent>
-    </div>
-    </AlertDialog>
-    </Dialog>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
-
