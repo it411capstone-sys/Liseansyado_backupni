@@ -509,7 +509,7 @@ function AdminInspectionsPageContent() {
         <div className="md:col-span-2">
             <Card>
                 <CardHeader>
-                    <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+                    <div className="space-y-4">
                         <div>
                             <CardTitle>{t("Inspection Schedule")}</CardTitle>
                             <CardDescription>{t("Manage upcoming and past inspections.")}</CardDescription>
@@ -574,54 +574,56 @@ function AdminInspectionsPageContent() {
                     </div>
                 </CardHeader>
                 <CardContent>
-                <Table>
-                    <TableHeader>
-                    <TableRow>
-                        <TableHead>{t("Vessel/Gear")}</TableHead>
-                        <TableHead>{t("Inspector")}</TableHead>
-                        <TableHead>{t("Date")}</TableHead>
-                        <TableHead>{t("Status")}</TableHead>
-                        <TableHead>{t("Actions")}</TableHead>
-                    </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                    {sortedInspections.map((inspection) => (
-                        <TableRow key={inspection.id}>
-                        <TableCell className="font-medium">
-                            {inspection.vesselName}
-                            <div className="text-xs text-muted-foreground">{inspection.registrationId}</div>
-                        </TableCell>
-                        <TableCell>{inspection.inspector}</TableCell>
-                        <TableCell>{format(inspection.scheduledDate, 'PPp')}</TableCell>
-                        <TableCell>
-                            <Badge variant={inspection.status === 'Flagged' ? 'destructive' : inspection.status === 'Completed' ? 'default' : 'outline'}>{t(inspection.status)}</Badge>
-                        </TableCell>
-                        <TableCell>
-                            <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button aria-haspopup="true" size="icon" variant="ghost">
-                                <MoreHorizontal className="h-4 w-4" />
-                                <span className="sr-only">{t("Toggle menu")}</span>
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                                <DropdownMenuLabel>{t("Actions")}</DropdownMenuLabel>
-                                <DialogTrigger asChild>
-                                    <DropdownMenuItem onSelect={() => setSelectedInspectionForDetails(inspection)} disabled={!inspection.checklist}>
-                                        {t("View Details")}
-                                    </DropdownMenuItem>
-                                </DialogTrigger>
-                                <DropdownMenuItem onSelect={() => updateInspectionStatus(inspection.id, 'Completed')}>{t("Mark as Complete")}</DropdownMenuItem>
-                                <DropdownMenuItem onSelect={() => updateInspectionStatus(inspection.id, 'Flagged')}>{t("Flag Issue")}</DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem className="text-destructive" onSelect={() => handleDeleteInspection(inspection.id)}>{t("Delete Inspection")}</DropdownMenuItem>
-                            </DropdownMenuContent>
-                            </DropdownMenu>
-                        </TableCell>
+                <div className="rounded-md border overflow-x-auto">
+                    <Table>
+                        <TableHeader>
+                        <TableRow>
+                            <TableHead>{t("Vessel/Gear")}</TableHead>
+                            <TableHead>{t("Inspector")}</TableHead>
+                            <TableHead>{t("Date")}</TableHead>
+                            <TableHead>{t("Status")}</TableHead>
+                            <TableHead>{t("Actions")}</TableHead>
                         </TableRow>
-                    ))}
-                    </TableBody>
-                </Table>
+                        </TableHeader>
+                        <TableBody>
+                        {sortedInspections.map((inspection) => (
+                            <TableRow key={inspection.id}>
+                            <TableCell className="font-medium">
+                                {inspection.vesselName}
+                                <div className="text-xs text-muted-foreground">{inspection.registrationId}</div>
+                            </TableCell>
+                            <TableCell>{inspection.inspector}</TableCell>
+                            <TableCell>{format(inspection.scheduledDate, 'PPp')}</TableCell>
+                            <TableCell>
+                                <Badge variant={inspection.status === 'Flagged' ? 'destructive' : inspection.status === 'Completed' ? 'default' : 'outline'}>{t(inspection.status)}</Badge>
+                            </TableCell>
+                            <TableCell>
+                                <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button aria-haspopup="true" size="icon" variant="ghost">
+                                    <MoreHorizontal className="h-4 w-4" />
+                                    <span className="sr-only">{t("Toggle menu")}</span>
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                    <DropdownMenuLabel>{t("Actions")}</DropdownMenuLabel>
+                                    <DialogTrigger asChild>
+                                        <DropdownMenuItem onSelect={() => setSelectedInspectionForDetails(inspection)} disabled={!inspection.checklist}>
+                                            {t("View Details")}
+                                        </DropdownMenuItem>
+                                    </DialogTrigger>
+                                    <DropdownMenuItem onSelect={() => updateInspectionStatus(inspection.id, 'Completed')}>{t("Mark as Complete")}</DropdownMenuItem>
+                                    <DropdownMenuItem onSelect={() => updateInspectionStatus(inspection.id, 'Flagged')}>{t("Flag Issue")}</DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem className="text-destructive" onSelect={() => handleDeleteInspection(inspection.id)}>{t("Delete Inspection")}</DropdownMenuItem>
+                                </DropdownMenuContent>
+                                </DropdownMenu>
+                            </TableCell>
+                            </TableRow>
+                        ))}
+                        </TableBody>
+                    </Table>
+                </div>
                 </CardContent>
             </Card>
         </div>
