@@ -50,7 +50,7 @@ export default function AdminVerificationPage() {
     const [pendingStatuses, setPendingStatuses] = useState<Partial<Pick<VerificationSubmission, 'fishRStatus' | 'boatRStatus' | 'barangayCertStatus' | 'cedulaStatus'>>>({});
     const [sortOption, setSortOption] = useState<string>("date-desc");
     const [statusFilters, setStatusFilters] = useState<string[]>([]);
-    const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false);
+    const [isDocViewerOpen, setIsDocViewerOpen] = useState(false);
     const isMobile = useIsMobile();
 
 
@@ -167,7 +167,11 @@ export default function AdminVerificationPage() {
             });
 
             toast({ title, description: "The fisherfolk has been notified." });
-            setIsDetailsDialogOpen(false); // Close dialog on mobile
+            if (isMobile) {
+              // This is a bit of a hack to close the dialog
+              // A better solution would involve passing an onOpenChange handler down
+              document.querySelector('[data-radix-dialog-content] [aria-label="Close"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+            }
             
         } catch (error) {
             console.error("Error finalizing decision: ", error);
@@ -195,6 +199,7 @@ export default function AdminVerificationPage() {
     const handleViewDocument = (url: string) => {
         if (url && url !== 'uploading...') {
             setCurrentDocUrl(url);
+            setIsDocViewerOpen(true);
         } else {
             toast({ variant: "destructive", title: "Document Not Ready", description: "The document is still being uploaded. Please try again in a moment."})
         }
@@ -229,11 +234,9 @@ export default function AdminVerificationPage() {
             </div>
             {idValue && <p className="text-xl font-bold">{idValue}</p>}
             {docUrl && onDocView && (
-                 <DialogTrigger asChild>
-                    <Button variant="outline" size="sm" className="w-full justify-start" onClick={() => onDocView(docUrl)}>
-                        <FileIcon className="mr-2 h-4 w-4" /> {t("View Document")}
-                    </Button>
-                </DialogTrigger>
+                <Button variant="outline" size="sm" className="w-full justify-start" onClick={() => onDocView(docUrl)}>
+                    <FileIcon className="mr-2 h-4 w-4" /> {t("View Document")}
+                </Button>
             )}
         </Card>
     );
@@ -284,9 +287,6 @@ export default function AdminVerificationPage() {
 
     const handleRowClick = (submission: VerificationSubmission) => {
         setSelectedSubmission(submission);
-        if (isMobile) {
-            setIsDetailsDialogOpen(true);
-        }
     };
 
     const DetailsPanel = () => (
@@ -409,28 +409,39 @@ export default function AdminVerificationPage() {
                         <TableBody>
                            {sortedSubmissions.map(sub => {
                              const applicant = fisherfolk[sub.fisherfolkId];
-                             return (
-                             <TableRow 
-                                key={sub.id} 
-                                onClick={() => handleRowClick(sub)} 
-                                className="cursor-pointer"
-                                data-state={selectedSubmission?.id === sub.id ? 'selected' : 'unselected'}
-                            >
-                                <TableCell className="font-medium">
-                                    <div className="flex items-center gap-2">
-                                        <Avatar className="h-8 w-8">
-                                            <AvatarImage src={applicant?.avatarUrl} />
-                                            <AvatarFallback>{applicant?.displayName ? applicant.displayName.charAt(0) : 'U'}</AvatarFallback>
-                                        </Avatar>
-                                        {applicant?.displayName || sub.fisherfolkId}
-                                    </div>
-                                </TableCell>
-                                <TableCell>{format(new Date(sub.dateSubmitted), 'PP')}</TableCell>
-                                <TableCell>
-                                    <StatusBadge sub={sub} />
-                                </TableCell>
-                             </TableRow>
-                           )})}
+                             const rowContent = (
+                                 <TableRow 
+                                    key={sub.id} 
+                                    onClick={() => handleRowClick(sub)}
+                                    className="cursor-pointer"
+                                    data-state={selectedSubmission?.id === sub.id ? 'selected' : 'unselected'}
+                                >
+                                    <TableCell className="font-medium">
+                                        <div className="flex items-center gap-2">
+                                            <Avatar className="h-8 w-8">
+                                                <AvatarImage src={applicant?.avatarUrl} />
+                                                <AvatarFallback>{applicant?.displayName ? applicant.displayName.charAt(0) : 'U'}</AvatarFallback>
+                                            </Avatar>
+                                            {applicant?.displayName || sub.fisherfolkId}
+                                        </div>
+                                    </TableCell>
+                                    <TableCell>{format(new Date(sub.dateSubmitted), 'PP')}</TableCell>
+                                    <TableCell>
+                                        <StatusBadge sub={sub} />
+                                    </TableCell>
+                                 </TableRow>
+                             );
+
+                             if (isMobile) {
+                                return (
+                                    <DialogTrigger key={sub.id} asChild>
+                                        {rowContent}
+                                    </DialogTrigger>
+                                );
+                             }
+                             return rowContent;
+
+                           })}
                         </TableBody>
                     </Table>
                 </CardContent>
@@ -448,14 +459,17 @@ export default function AdminVerificationPage() {
         <DetailsPanel />
      </DialogContent>
 
-     <DialogContent>
-        <DialogHeader>
-            <DialogTitle>{t("Document Viewer")}</DialogTitle>
-        </DialogHeader>
-        {currentDocUrl && (
-            <Image src={currentDocUrl} alt="Document" width={600} height={800} className="rounded-md w-full h-auto" />
-        )}
-    </DialogContent>
+     <Dialog open={isDocViewerOpen} onOpenChange={setIsDocViewerOpen}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>{t("Document Viewer")}</DialogTitle>
+            </DialogHeader>
+            {currentDocUrl && (
+                <Image src={currentDocUrl} alt="Document" width={600} height={800} className="rounded-md w-full h-auto" />
+            )}
+        </DialogContent>
+     </Dialog>
     </Dialog>
   );
 }
+
