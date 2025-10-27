@@ -340,8 +340,6 @@ export function PaymentsClient({ role }: { role: 'admin' | 'mto' }) {
             setSelectedPayment(updatedSelection || null);
         }
     }, [localPayments, selectedPayment?.id]);
-
-    const selectedInspection = selectedPayment ? inspections.find(i => i.registrationId === selectedPayment.registrationId) : null;
     
     const DetailsPanel = ({ payment }: { payment: Payment | null }) => {
         if (!payment) {
@@ -497,7 +495,7 @@ export function PaymentsClient({ role }: { role: 'admin' | 'mto' }) {
                     </div>
 
                     {role === 'admin' && payment.mtoVerifiedStatus === 'verified' && payment.status === 'For Verification' && (
-                      <>
+                      <AlertDialog>
                         <Separator />
                         <div className="space-y-4 text-center">
                           <div className="space-y-2">
@@ -517,7 +515,21 @@ export function PaymentsClient({ role }: { role: 'admin' | 'mto' }) {
                             </AlertDialogTrigger>
                           </div>
                         </div>
-                      </>
+                         <AlertDialogContent>
+                            <AlertDialogHeader>
+                            <AlertDialogTitle>Reject Payment Confirmation</AlertDialogTitle>
+                            <AlertDialogDescription>
+                                Are you sure you want to reject this payment? This action cannot be undone.
+                            </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => handleRejectPayment(payment.id)}>
+                                Reject
+                            </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
                     )}
                   </CardContent>
                 </Card>
@@ -527,7 +539,6 @@ export function PaymentsClient({ role }: { role: 'admin' | 'mto' }) {
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
       <Dialog>
-        <AlertDialog>
           <div className="grid md:grid-cols-5 gap-8">
             <div className="md:col-span-3">
               <Card>
@@ -665,22 +676,7 @@ export function PaymentsClient({ role }: { role: 'admin' | 'mto' }) {
                 <DetailsPanel payment={selectedPayment} />
             </div>
           </div>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Reject Payment Confirmation</AlertDialogTitle>
-              <AlertDialogDescription>
-                Are you sure you want to reject this payment? This action cannot be undone.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={() => selectedPayment && handleRejectPayment(selectedPayment.id)}>
-                Reject
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-
+        
         <DialogContent className="md:hidden">
             <DialogHeader>
                 <DialogTitle>Payment Details</DialogTitle>
@@ -693,4 +689,3 @@ export function PaymentsClient({ role }: { role: 'admin' | 'mto' }) {
     </div>
   );
 }
-
