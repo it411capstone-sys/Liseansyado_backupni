@@ -157,7 +157,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
         };
 
         const fetchLicense = async (regId: string) => {
-            const q = query(collection(db, 'licenses'), where('registrationId', '==', regId));
+            const q = query(collection(db, 'caravan_licenses'), where('registrationId', '==', regId));
             const querySnapshot = await getDocs(q);
             if (!querySnapshot.empty) {
                 const licenseDoc = querySnapshot.docs[0];
@@ -398,7 +398,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
         if (!user || !userData || !registration || issuedLicense) return;
         setIsSubmitting(true);
         try {
-            const licenseId = `LIC-${registration.id.replace(/-/g, '')}`;
+            const licenseId = `LIC-CARAVAN-${registration.id.replace(/-/g, '')}`;
             const newLicense: License = {
                 id: licenseId,
                 registrationId: registration.id,
@@ -411,12 +411,12 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
                 address: registration.address,
                 contact: registration.contact
             };
-            await setDoc(doc(db, "licenses", licenseId), newLicense);
+            await setDoc(doc(db, "caravan_licenses", licenseId), newLicense);
              await updateDoc(doc(db, "caravan", registration.id), {
                 status: 'Licensed',
                 history: [...registration.history, { action: 'License Issued', date: new Date().toISOString(), actor: userData.displayName }],
             });
-            await createAuditLog(user.uid, userData.displayName, 'ADMIN_LICENSE_ISSUED', registration.id, { licenseId });
+            await createAuditLog(user.uid, userData.displayName, 'ADMIN_LICENSE_ISSUED', registration.id, { licenseId, context: 'caravan' });
             setIssuedLicense(newLicense);
             setRegistration(prev => prev ? {...prev, status: 'Licensed'} : null);
             toast({ title: "License Issued", description: `License ${licenseId} has been created.` });
@@ -751,24 +751,33 @@ export default function AdminCaravanPage() {
   const { user, userData } = useAuth();
   const { toast } = useToast();
   const [registrations, setRegistrations] = useState<Registration[]>([]);
+  const [issuedLicenses, setIssuedLicenses] = useState<License[]>([]);
   const [selectedRegistration, setSelectedRegistration] = useState<Registration | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   
-  const fetchRegistrations = () => {
-    const q = query(collection(db, "caravan"), orderBy("registrationDate", "desc"));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
+  useEffect(() => {
+    const qCaravan = query(collection(db, "caravan"), orderBy("registrationDate", "desc"));
+    const unsubCaravan = onSnapshot(qCaravan, (snapshot) => {
         const caravanData: Registration[] = [];
         snapshot.forEach(doc => {
             caravanData.push({ id: doc.id, ...doc.data() } as Registration);
         });
         setRegistrations(caravanData);
     });
-    return unsubscribe;
-  }
 
-  useEffect(() => {
-    const unsubscribe = fetchRegistrations();
-    return () => unsubscribe();
+    const qLicenses = query(collection(db, "caravan_licenses"), orderBy("issueDate", "desc"));
+    const unsubLicenses = onSnapshot(qLicenses, (snapshot) => {
+        const licenseData: License[] = [];
+        snapshot.forEach(doc => {
+            licenseData.push({ id: doc.id, ...doc.data() } as License);
+        });
+        setIssuedLicenses(licenseData);
+    });
+
+    return () => {
+        unsubCaravan();
+        unsubLicenses();
+    };
   }, []);
   
     const handleDelete = async (registrationId: string) => {
@@ -784,7 +793,7 @@ export default function AdminCaravanPage() {
 
     const handleRevokeLicense = async (regId: string) => {
         if (!user || !userData) return;
-        const licenseQuery = query(collection(db, "licenses"), where("registrationId", "==", regId));
+        const licenseQuery = query(collection(db, "caravan_licenses"), where("registrationId", "==", regId));
         const licenseSnapshot = await getDocs(licenseQuery);
         if (licenseSnapshot.empty) {
             toast({ variant: "destructive", title: "License Not Found" });
@@ -792,7 +801,7 @@ export default function AdminCaravanPage() {
         }
         const licenseDoc = licenseSnapshot.docs[0];
         try {
-            await updateDoc(doc(db, "licenses", licenseDoc.id), { status: 'Revoked' });
+            await updateDoc(doc(db, "caravan_licenses", licenseDoc.id), { status: 'Revoked' });
             await updateDoc(doc(db, "caravan", regId), { status: 'Rejected' });
             await createAuditLog(user.uid, userData.displayName, 'ADMIN_LICENSE_REVOKED', licenseDoc.id, { context: 'caravan' });
             toast({ title: "License Revoked" });
@@ -811,6 +820,16 @@ export default function AdminCaravanPage() {
             default: return 'outline';
         }
     };
+
+    const getLicenseStatusBadgeVariant = (status: License['status']) => {
+        switch (status) {
+            case 'Active': return 'default';
+            case 'Expired': return 'destructive';
+            case 'Revoked': return 'destructive';
+            default: return 'outline';
+        }
+    };
+
 
   const handleOpenNewDialog = () => {
     setSelectedRegistration(null);
@@ -921,6 +940,52 @@ export default function AdminCaravanPage() {
                             <TableRow>
                                 <TableCell colSpan={5} className="h-24 text-center">
                                     No caravan registrations found. Create one to get started.
+                                </TableCell>
+                            </TableRow>
+                        )}
+                    </TableBody>
+                </Table>
+            </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Issued Caravan Licenses</CardTitle>
+          <CardDescription>Licenses issued through the on-site caravan workflow.</CardDescription>
+        </CardHeader>
+        <CardContent>
+            <div className="rounded-md border">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Owner</TableHead>
+                            <TableHead>License ID</TableHead>
+                            <TableHead>Type</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {issuedLicenses.map((license) => (
+                             <TableRow key={license.id}>
+                                <TableCell className="font-medium">{license.name}</TableCell>
+                                <TableCell>{license.id}</TableCell>
+                                <TableCell>{license.type}</TableCell>
+                                <TableCell>
+                                     <Badge variant={getLicenseStatusBadgeVariant(license.status)}>
+                                        {t(license.status)}
+                                    </Badge>
+                                </TableCell>
+                                <TableCell className="text-right">
+                                    <Button variant="outline" size="sm">View</Button>
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                         {issuedLicenses.length === 0 && (
+                            <TableRow>
+                                <TableCell colSpan={5} className="h-24 text-center">
+                                    No licenses have been issued through the caravan workflow yet.
                                 </TableCell>
                             </TableRow>
                         )}
