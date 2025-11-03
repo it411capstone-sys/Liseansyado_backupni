@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { type Checklist, type Inspection, type FeeSummary, Payment, Registration, AuditLogAction } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
-import { MoreHorizontal, Upload, X, QrCode, Bell, Receipt, ArrowLeft, ListFilter, ArrowUpDown, User } from "lucide-react";
+import { MoreHorizontal, Upload, X, QrCode, Bell, Receipt, ArrowLeft, ListFilter, ArrowUpDown, User, Edit } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu";
 import { useTranslation } from "@/contexts/language-context";
@@ -27,6 +27,7 @@ import { collection, onSnapshot, doc, updateDoc, deleteDoc, addDoc, query, order
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { compressImage } from "@/lib/image-compression";
 import { useAuth } from "@/hooks/use-auth";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 const feeCategories = {
     vessels: [
@@ -143,6 +144,9 @@ function AdminInspectionsPageContent() {
     const [statusFilters, setStatusFilters] = useState<string[]>([]);
     const [inspectorFilters, setInspectorFilters] = useState<string[]>([]);
     const [sortOption, setSortOption] = useState<string>("date-desc");
+    
+    // State for editable registration details
+    const [editableRegDetails, setEditableRegDetails] = useState<Partial<Registration>>({});
 
     useEffect(() => {
         if (user && userData) {
@@ -291,6 +295,16 @@ function AdminInspectionsPageContent() {
             setInspectorNotes(inspection.inspectorNotes || "");
             setPhotos([]);
             setSubmittedFeeSummary(inspection.feeSummary || null);
+
+            const registration = allRegistrations.find(r => r.id === inspection.registrationId);
+            if(registration) {
+                setEditableRegDetails({
+                    vesselName: registration.vesselName,
+                    gearType: registration.gearType,
+                    vesselDetails: registration.vesselDetails,
+                    fishingGearDetails: registration.fishingGearDetails,
+                });
+            }
         }
     };
 
@@ -323,6 +337,10 @@ function AdminInspectionsPageContent() {
         }
     };
 
+    const handleRegDetailChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        const { name, value } = e.target;
+        setEditableRegDetails(prev => ({ ...prev, [name]: value }));
+    };
 
     const handleSubmitInspection = async () => {
         if (!selectedInspectionToConduct || !user || !userData) {
@@ -356,6 +374,12 @@ function AdminInspectionsPageContent() {
 
         try {
             const uploadedPhotos = await Promise.all(photoUploads);
+            
+            const registration = allRegistrations.find(r => r.id === selectedInspectionToConduct.registrationId);
+            if (registration) {
+                const regRef = doc(db, registration.id.startsWith('REN-') ? 'licenseRenewals' : 'registrations', registration.id);
+                await updateDoc(regRef, editableRegDetails);
+            }
 
             const updatedData: Partial<Inspection> = {
                 inspector: inspectorName,
@@ -389,6 +413,7 @@ function AdminInspectionsPageContent() {
             setPhotos([]);
             setSubmittedFeeSummary(null);
             setChecklist({ vesselMatch: false, gearMatch: false, profileUpToDate: false, safetyAdequate: false, noIllegalMods: false });
+            setEditableRegDetails({});
 
         } catch (error) {
             console.error("Error submitting inspection: ", error);
@@ -658,6 +683,40 @@ function AdminInspectionsPageContent() {
                                     onChange={(e) => setInspectorName(e.target.value)}
                                 />
                             </div>
+
+                            <Collapsible>
+                                <CollapsibleTrigger asChild>
+                                    <Button variant="outline" className="w-full">
+                                        <Edit className="mr-2 h-4 w-4"/>
+                                        Edit Registration Details
+                                    </Button>
+                                </CollapsibleTrigger>
+                                <CollapsibleContent className="space-y-4 pt-4">
+                                    {allRegistrations.find(r => r.id === selectedInspectionToConduct.registrationId)?.type === 'Vessel' ? (
+                                        <>
+                                            <div className="space-y-2">
+                                                <Label htmlFor="vesselName">Vessel Name</Label>
+                                                <Input name="vesselName" value={editableRegDetails.vesselName || ''} onChange={handleRegDetailChange} />
+                                            </div>
+                                            <div className="space-y-2">
+                                                <Label htmlFor="vesselDetails">Vessel Details (Technical Description)</Label>
+                                                <Textarea name="vesselDetails" value={editableRegDetails.vesselDetails || ''} onChange={handleRegDetailChange} rows={5} />
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <div className="space-y-2">
+                                                <Label htmlFor="gearType">Gear Type</Label>
+                                                <Input name="gearType" value={editableRegDetails.gearType || ''} onChange={handleRegDetailChange} />
+                                            </div>
+                                            <div className="space-y-2">
+                                                <Label htmlFor="fishingGearDetails">Fishing Gear Details (Specifications)</Label>
+                                                <Textarea name="fishingGearDetails" value={editableRegDetails.fishingGearDetails || ''} onChange={handleRegDetailChange} rows={5} />
+                                            </div>
+                                        </>
+                                    )}
+                                </CollapsibleContent>
+                            </Collapsible>
 
                             <div className="space-y-4 pt-4">
                                 <div>
@@ -979,5 +1038,6 @@ export default function AdminInspectionsPage() {
         </Suspense>
     );
 }
+
 
 
