@@ -1,5 +1,4 @@
 
-
 'use client';
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -75,25 +74,73 @@ export const LicenseTemplate = React.forwardRef<HTMLDivElement, LicenseTemplateP
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-xs">
                      {registration.type === 'Vessel' ? (
                         <>
-                            <div className="space-y-1">
-                                <p><strong>Boat Name:</strong> {registration.vesselName}</p>
-                                <p><strong>Type of Vessel:</strong> {registration.vesselType}</p>
-                                <p><strong>Place Built:</strong> {registration.placeBuilt}</p>
-                                <p><strong>Material Used:</strong> {registration.materialUsed}</p>
-                                <p><strong>Engine Make:</strong> {registration.engineMake}</p>
-                                <p><strong>Engine Serial No.:</strong> {registration.engineSerialNumber}</p>
-                                <p><strong>MFVR No:</strong> {registration.mfvrNo}</p>
-                                <p><strong>SSENS No.:</strong> {registration.ssensNo}</p>
-                                <p><strong>MG Clearance No.:</strong> {registration.mgClearanceNo}</p>
-                                <p><strong>Home Port:</strong> {registration.homePort}</p>
+                            <div className="space-y-2">
+                                <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase">Boat Name</p>
+                                    <p className="border bg-gray-50 p-2 text-sm rounded-md">{registration.vesselName}</p>
+                                </div>
+                                <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase">Type of Vessel</p>
+                                    <p className="border bg-gray-50 p-2 text-sm rounded-md">{registration.vesselType}</p>
+                                </div>
+                                 <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase">Place Built</p>
+                                    <p className="border bg-gray-50 p-2 text-sm rounded-md">{registration.placeBuilt}</p>
+                                </div>
+                                <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase">Material Used</p>
+                                    <p className="border bg-gray-50 p-2 text-sm rounded-md">{registration.materialUsed}</p>
+                                </div>
+                                <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase">Engine Make</p>
+                                    <p className="border bg-gray-50 p-2 text-sm rounded-md">{registration.engineMake}</p>
+                                </div>
+                                <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase">Engine Serial No.</p>
+                                    <p className="border bg-gray-50 p-2 text-sm rounded-md">{registration.engineSerialNumber}</p>
+                                </div>
+                                <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase">MFVR No</p>
+                                    <p className="border bg-gray-50 p-2 text-sm rounded-md">{registration.mfvrNo}</p>
+                                </div>
+                                <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase">SSENS No.</p>
+                                    <p className="border bg-gray-50 p-2 text-sm rounded-md">{registration.ssensNo}</p>
+                                </div>
+                                 <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase">MG Clearance No.</p>
+                                    <p className="border bg-gray-50 p-2 text-sm rounded-md">{registration.mgClearanceNo}</p>
+                                </div>
+                                <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase">Home Port</p>
+                                    <p className="border bg-gray-50 p-2 text-sm rounded-md">{registration.homePort}</p>
+                                </div>
                             </div>
-                            <div className="space-y-1">
-                                <p><strong>Gross Tonnage:</strong> {registration.grossTonnage}</p>
-                                <p><strong>Length:</strong> {registration.length}</p>
-                                <p><strong>Breadth:</strong> {registration.breadth}</p>
-                                <p><strong>Depth:</strong> {registration.depth}</p>
-                                <p><strong>Date Issued:</strong> {license.issueDate}</p>
-                                <p><strong>Date of Expiry:</strong> {license.expiryDate}</p>
+                            <div className="space-y-2">
+                                <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase">Gross Tonnage</p>
+                                    <p className="border bg-gray-50 p-2 text-sm rounded-md">{registration.grossTonnage}</p>
+                                </div>
+                                <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase">Length</p>
+                                    <p className="border bg-gray-50 p-2 text-sm rounded-md">{registration.length}</p>
+                                </div>
+                                <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase">Breadth</p>
+                                    <p className="border bg-gray-50 p-2 text-sm rounded-md">{registration.breadth}</p>
+                                </div>
+                                <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase">Depth</p>
+                                    <p className="border bg-gray-50 p-2 text-sm rounded-md">{registration.depth}</p>
+                                </div>
+                                <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase">Date Issued</p>
+                                    <p className="border bg-gray-50 p-2 text-sm rounded-md">{license.issueDate}</p>
+                                </div>
+                                <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase">Date of Expiry</p>
+                                    <p className="border bg-gray-50 p-2 text-sm rounded-md">{license.expiryDate}</p>
+                                </div>
                             </div>
                         </>
                     ) : (
