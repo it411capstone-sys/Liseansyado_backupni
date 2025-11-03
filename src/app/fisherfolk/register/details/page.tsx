@@ -171,10 +171,11 @@ interface FisherfolkRegisterDetailsPageProps {
     fishrNo?: string | null;
   };
   onBack: () => void;
+  onRegistrationComplete?: (registration: Registration) => void;
 }
 
 
-export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack }: FisherfolkRegisterDetailsPageProps) {
+export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack, onRegistrationComplete }: FisherfolkRegisterDetailsPageProps) {
   const { t } = useTranslation();
   const { user, userData } = useAuth();
   const [registrationType, setRegistrationType] = useState<'vessel' | 'gear'>('vessel');
@@ -375,6 +376,10 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack }: Fis
         
         await setDoc(doc(db, collectionName, registrationId), newRegistration);
         
+        if (onRegistrationComplete) {
+            onRegistrationComplete(newRegistration);
+        }
+
         if (!isCaravan) {
             await addDoc(collection(db, "adminNotifications"), {
                 date: new Date().toISOString(),
@@ -395,9 +400,7 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack }: Fis
         });
 
         setIsSummaryOpen(false);
-        if (isCaravan) {
-            window.location.reload();
-        } else {
+        if (!isCaravan) {
             router.push('/fisherfolk/my-registrations');
         }
 
