@@ -141,6 +141,20 @@ export const LicenseTemplate = React.forwardRef<HTMLDivElement, LicenseTemplateP
                                     <p className="text-xs font-bold uppercase">Date of Expiry</p>
                                     <p className="border bg-gray-50 p-2 text-sm rounded-md">{license.expiryDate}</p>
                                 </div>
+                                <div className="mt-4">
+                                    <p className="text-xs font-bold uppercase">Photos</p>
+                                    <div className="grid grid-cols-3 gap-2 mt-1">
+                                        {inspection?.photos && inspection.photos.length > 0 ? (
+                                            inspection.photos.slice(0, 3).map((photo, index) => (
+                                                <div key={index} className="border p-1 rounded-md">
+                                                    <Image src={photo.url} alt={`Inspection photo ${index + 1}`} width={100} height={100} className="w-full h-auto object-cover"/>
+                                                </div>
+                                            ))
+                                        ) : (
+                                            <p className="text-xs text-gray-500 col-span-3">No inspection photos available.</p>
+                                        )}
+                                    </div>
+                                </div>
                             </div>
                         </>
                     ) : (
@@ -155,20 +169,6 @@ export const LicenseTemplate = React.forwardRef<HTMLDivElement, LicenseTemplateP
                             </div>
                         </>
                     )}
-                </div>
-                 <div className="mt-4">
-                    <p className="text-xs font-bold uppercase">Photos</p>
-                     <div className="grid grid-cols-3 gap-2 mt-1">
-                        {inspection?.photos && inspection.photos.length > 0 ? (
-                            inspection.photos.slice(0, 3).map((photo, index) => (
-                                <div key={index} className="border p-1 rounded-md">
-                                    <Image src={photo.url} alt={`Inspection photo ${index + 1}`} width={100} height={100} className="w-full h-auto object-cover"/>
-                                </div>
-                            ))
-                        ) : (
-                            <p className="text-xs text-gray-500 col-span-3">No inspection photos available.</p>
-                        )}
-                    </div>
                 </div>
             </div>
             
