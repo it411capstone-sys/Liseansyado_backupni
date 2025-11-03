@@ -4,12 +4,12 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, Edit, Trash2, Check, X, Wallet, Award, Ship, FileText, Upload } from "lucide-react";
+import { PlusCircle, MoreHorizontal, Edit, Trash2, Check, X, Wallet, Award, Ship, FileText, Upload, Save, ArrowLeft, Receipt } from "lucide-react";
 import { useTranslation } from "@/contexts/language-context";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { collection, onSnapshot, addDoc, doc, updateDoc, deleteDoc, query, orderBy, setDoc } from "firebase/firestore";
 import { db, storage } from "@/lib/firebase";
-import { Registration, AuditLogAction, Fisherfolk, Inspection, Payment, License } from "@/lib/types";
+import { Registration, AuditLogAction, Fisherfolk, Inspection, Payment, License, Checklist, FeeSummary, feeCategories } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -36,6 +36,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 const createAuditLog = async (userId: string, userName: string, action: AuditLogAction, targetId: string, details?: any) => {
     try {
@@ -123,23 +125,49 @@ function WorkflowDialogs({ registration, onUpdate }: { registration: Registratio
     const { user, userData } = useAuth();
     const { toast } = useToast();
 
+    // Shared State
+    const [isSubmitting, setIsSubmitting] = useState(false);
+
     // Inspection State
-    const [checklist, setChecklist] = useState({ vesselColor: false, gearRegulations: false, noIllegalMods: false });
+    const [checklist, setChecklist] = useState<Checklist>({ noIllegalMods: false });
     const [inspectorNotes, setInspectorNotes] = useState('');
-    const [isInspecting, setIsInspecting] = useState(false);
+    const [photos, setPhotos] = useState<File[]>([]);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const [inspectorName, setInspectorName] = useState("");
+    const [isEditingDetails, setIsEditingDetails] = useState(false);
+    
+    // Fee Calculation State
+    const [isFeeDialogOpen, setIsFeeDialogOpen] = useState(false);
+    const [selectedFees, setSelectedFees] = useState<Record<string, boolean>>({});
+    const [feeQuantities, setFeeQuantities] = useState<Record<string, number>>({});
+    const [totalFee, setTotalFee] = useState(0);
+    const [feeView, setFeeView] = useState<'selection' | 'summary'>('selection');
 
     // Payment State
     const [orNumber, setOrNumber] = useState('');
     const [receiptPhoto, setReceiptPhoto] = useState<File | null>(null);
-    const [isPaying, setIsPaying] = useState(false);
     const receiptFileRef = useRef<HTMLInputElement>(null);
-
-    // License State
-    const [isLicensing, setIsLicensing] = useState(false);
     
     // Edit State
-    const [isEditing, setIsEditing] = useState(false);
-    const [editableReg, setEditableReg] = useState<Partial<Registration> | null>(null);
+    const [editableReg, setEditableReg] = useState<Partial<Registration>>({});
+
+    const allFeeItems = Object.values(feeCategories).flat();
+    const selectedFeeItems = allFeeItems.filter(item => selectedFees[item.item]);
+    const isChecklistComplete = registration?.type === 'Vessel'
+        ? (checklist.vesselColor && checklist.gearRegulations && checklist.noIllegalMods)
+        : (checklist.gearRegulations && checklist.noIllegalMods);
+        
+    const vesselChecklistItems = [
+        { id: 'vesselColor', label: "Vessel follows standard color (white body, yellow waterline)" },
+        { id: 'gearRegulations', label: "Gear/s follow/s standard regulations" },
+        { id: 'noIllegalMods', label: "No illegal modifications found" }
+    ] as const;
+
+    const gearChecklistItems = [
+        { id: 'gearRegulations', label: "Gear/s follow/s standard regulations" },
+        { id: 'noIllegalMods', label: "No illegal modifications found" }
+    ] as const;
+
 
     useEffect(() => {
         if (registration) {
@@ -149,7 +177,21 @@ function WorkflowDialogs({ registration, onUpdate }: { registration: Registratio
                 contact: registration.contact,
                 address: registration.address,
                 vesselName: registration.vesselName,
+                vesselType: registration.vesselType,
+                horsePower: registration.horsePower,
+                engineMake: registration.engineMake,
+                engineSerialNumber: registration.engineSerialNumber,
+                length: registration.length,
+                breadth: registration.breadth,
+                depth: registration.depth,
+                placeBuilt: registration.placeBuilt,
+                materialUsed: registration.materialUsed,
+                homePort: registration.homePort,
+                mfvrNo: registration.mfvrNo,
+                ssensNo: registration.ssensNo,
+                mgClearanceNo: registration.mgClearanceNo,
                 gearType: registration.gearType,
+                specifications: registration.specifications,
             });
         }
     }, [registration]);
@@ -161,16 +203,61 @@ function WorkflowDialogs({ registration, onUpdate }: { registration: Registratio
         setChecklist(prev => ({ ...prev, [key]: value }));
     };
 
+    const handlePhotoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+        if (event.target.files) {
+            setPhotos(prev => [...prev, ...Array.from(event.target.files!)]);
+        }
+    };
+    const removePhoto = (index: number) => {
+        setPhotos(prev => prev.filter((_, i) => i !== index));
+    };
+
+    const handleRegDetailChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        const { name, value } = e.target;
+        setEditableReg(prev => ({ ...prev, [name]: value }));
+    };
+    
+    const calculateTotalFee = (currentSelectedFees: Record<string, boolean>, currentQuantities: Record<string, number>) => {
+        let total = 0;
+        const allFees = Object.values(feeCategories).flat();
+        for (const key in currentSelectedFees) {
+            if (currentSelectedFees[key]) {
+                const feeItem = allFees.find(item => item.item === key);
+                if (feeItem) {
+                    if (feeItem.hasQuantity) {
+                        total += feeItem.fee * (currentQuantities[key] || 1);
+                    } else {
+                        total += feeItem.fee;
+                    }
+                }
+            }
+        }
+        setTotalFee(total);
+    };
+
+    const handleFeeSelection = (item: string, isSelected: boolean) => {
+        const newSelected = { ...selectedFees, [item]: isSelected };
+        setSelectedFees(newSelected);
+        calculateTotalFee(newSelected, feeQuantities);
+    };
+
+    const handleQuantityChange = (item: string, quantity: string) => {
+        const numQuantity = Number(quantity) || 1;
+        const newQuantities = { ...feeQuantities, [item]: numQuantity };
+        setFeeQuantities(newQuantities);
+        calculateTotalFee(selectedFees, newQuantities);
+    };
+
     const handleInspectionSubmit = async () => {
         if (!user || !userData) return;
-        setIsInspecting(true);
+        setIsSubmitting(true);
         const isCompliant = Object.values(checklist).every(Boolean);
         const newStatus: Registration['status'] = isCompliant ? 'Approved' : 'Rejected';
 
         try {
             await updateDoc(doc(db, "caravan", registration.id), { 
                 status: newStatus,
-                'history': [...registration.history, { action: `Inspection ${isCompliant ? 'Passed' : 'Failed'}`, date: new Date().toISOString(), actor: userData.displayName }],
+                'history': [...registration.history, { action: `Inspection ${isCompliant ? 'Passed' : 'Failed'}`, date: new Date().toISOString(), actor: inspectorName || userData.displayName }],
             });
             await createAuditLog(user.uid, userData.displayName, isCompliant ? 'ADMIN_INSPECTION_COMPLETED' : 'ADMIN_INSPECTION_FLAGGED', registration.id, { notes: inspectorNotes });
             toast({ title: "Inspection Submitted", description: `Registration marked as ${newStatus}` });
@@ -178,13 +265,13 @@ function WorkflowDialogs({ registration, onUpdate }: { registration: Registratio
         } catch (error) {
             toast({ variant: 'destructive', title: 'Error', description: "Could not submit inspection." });
         } finally {
-            setIsInspecting(false);
+            setIsSubmitting(false);
         }
     };
     
     const handlePaymentSubmit = async () => {
         if (!user || !userData || !orNumber || !receiptPhoto) return;
-        setIsPaying(true);
+        setIsSubmitting(true);
         try {
             const compressedPhoto = await compressImage(receiptPhoto);
             const photoRef = ref(storage, `caravan_receipts/${registration.id}/${compressedPhoto.name}`);
@@ -202,13 +289,13 @@ function WorkflowDialogs({ registration, onUpdate }: { registration: Registratio
         } catch (error) {
              toast({ variant: 'destructive', title: 'Error', description: "Could not verify payment." });
         } finally {
-            setIsPaying(false);
+            setIsSubmitting(false);
         }
     };
     
     const handleIssueLicense = async () => {
         if (!user || !userData) return;
-        setIsLicensing(true);
+        setIsSubmitting(true);
         try {
             const licenseId = `LIC-${registration.id.replace(/-/g, '')}`;
             const newLicense: License = {
@@ -232,13 +319,13 @@ function WorkflowDialogs({ registration, onUpdate }: { registration: Registratio
         } catch (error) {
             toast({ variant: 'destructive', title: 'Error', description: "Could not issue license." });
         } finally {
-            setIsLicensing(false);
+            setIsSubmitting(false);
         }
     };
 
     const handleEditSubmit = async () => {
         if (!user || !userData || !editableReg) return;
-        setIsEditing(true);
+        setIsSubmitting(true);
         try {
             await updateDoc(doc(db, "caravan", registration.id), editableReg);
             await createAuditLog(user.uid, userData.displayName, 'ADMIN_REGISTRATION_DELETED', registration.id, { context: 'caravan', details: 'edited' });
@@ -247,7 +334,7 @@ function WorkflowDialogs({ registration, onUpdate }: { registration: Registratio
         } catch (error) {
             toast({ variant: 'destructive', title: 'Error', description: "Could not update registration." });
         } finally {
-            setIsEditing(false);
+            setIsSubmitting(false);
         }
     };
 
@@ -261,14 +348,46 @@ function WorkflowDialogs({ registration, onUpdate }: { registration: Registratio
                         <Edit className="mr-2 h-4 w-4" /> {t("Edit")}
                     </DropdownMenuItem>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent className="max-w-2xl">
                     <DialogHeader><DialogTitle>Edit Registration {registration.id}</DialogTitle></DialogHeader>
-                    <div className="space-y-4">
-                        <Input value={editableReg?.ownerName} onChange={e => setEditableReg(p => ({...p, ownerName: e.target.value}))} placeholder="Owner Name" />
-                        <Input value={editableReg?.vesselName} onChange={e => setEditableReg(p => ({...p, vesselName: e.target.value}))} placeholder="Vessel/Gear Name" />
-                    </div>
+                    <ScrollArea className="max-h-[70vh] p-4">
+                        <div className="space-y-4">
+                            <h3 className="font-semibold text-lg">Owner Details</h3>
+                            <Input value={editableReg?.ownerName} onChange={e => setEditableReg(p => ({...p, ownerName: e.target.value}))} placeholder="Owner Name" />
+                            <Input value={editableReg?.email} onChange={e => setEditableReg(p => ({...p, email: e.target.value}))} placeholder="Email" />
+                            <Input value={editableReg?.contact} onChange={e => setEditableReg(p => ({...p, contact: e.target.value}))} placeholder="Contact" />
+                            <Input value={editableReg?.address} onChange={e => setEditableReg(p => ({...p, address: e.target.value}))} placeholder="Address" />
+                            <Separator/>
+                            <h3 className="font-semibold text-lg">{registration.type === 'Vessel' ? "Vessel" : "Gear"} Details</h3>
+                             {registration.type === 'Vessel' ? (
+                                <div className="space-y-4">
+                                    <Input value={editableReg?.vesselName} onChange={handleRegDetailChange} name="vesselName" placeholder="Vessel Name" />
+                                    <Input value={editableReg?.vesselType} onChange={handleRegDetailChange} name="vesselType" placeholder="Vessel Type" />
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <Input value={editableReg?.horsePower} onChange={handleRegDetailChange} name="horsePower" placeholder="Horse Power" />
+                                        <Input value={editableReg?.engineMake} onChange={handleRegDetailChange} name="engineMake" placeholder="Engine Make" />
+                                        <Input value={editableReg?.engineSerialNumber} onChange={handleRegDetailChange} name="engineSerialNumber" placeholder="Engine S/N" />
+                                        <Input value={editableReg?.length} onChange={handleRegDetailChange} name="length" placeholder="Length" />
+                                        <Input value={editableReg?.breadth} onChange={handleRegDetailChange} name="breadth" placeholder="Breadth" />
+                                        <Input value={editableReg?.depth} onChange={handleRegDetailChange} name="depth" placeholder="Depth" />
+                                        <Input value={editableReg?.placeBuilt} onChange={handleRegDetailChange} name="placeBuilt" placeholder="Place Built" />
+                                        <Input value={editableReg?.materialUsed} onChange={handleRegDetailChange} name="materialUsed" placeholder="Material Used" />
+                                        <Input value={editableReg?.homePort} onChange={handleRegDetailChange} name="homePort" placeholder="Home Port" />
+                                        <Input value={editableReg?.mfvrNo} onChange={handleRegDetailChange} name="mfvrNo" placeholder="MFVR No." />
+                                        <Input value={editableReg?.ssensNo} onChange={handleRegDetailChange} name="ssensNo" placeholder="SSENS No." />
+                                        <Input value={editableReg?.mgClearanceNo} onChange={handleRegDetailChange} name="mgClearanceNo" placeholder="MG Clearance No." />
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="space-y-4">
+                                    <Input value={editableReg?.gearType} onChange={handleRegDetailChange} name="gearType" placeholder="Gear Type" />
+                                    <Textarea value={editableReg?.specifications} onChange={handleRegDetailChange} name="specifications" placeholder="Specifications" />
+                                </div>
+                            )}
+                        </div>
+                    </ScrollArea>
                     <DialogFooter>
-                        <Button onClick={handleEditSubmit} disabled={isEditing}>Update</Button>
+                        <Button onClick={handleEditSubmit} disabled={isSubmitting}>Update</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -280,16 +399,140 @@ function WorkflowDialogs({ registration, onUpdate }: { registration: Registratio
                         <Check className="mr-2 h-4 w-4" /> {t("Inspect Gear/Vessel")}
                     </DropdownMenuItem>
                 </DialogTrigger>
-                <DialogContent>
-                    <DialogHeader><DialogTitle>Inspection for {registration.vesselName}</DialogTitle></DialogHeader>
+                <DialogContent className="max-w-2xl">
+                    <DialogHeader><DialogTitle>Inspection for {registration.vesselName || registration.gearType}</DialogTitle></DialogHeader>
+                    <ScrollArea className="max-h-[70vh] p-4">
                     <div className="space-y-4">
-                        <div className="flex items-center space-x-2"><Checkbox id="vesselColor" onCheckedChange={c => handleChecklistChange('vesselColor', !!c)} /><Label htmlFor="vesselColor">Complies with color code</Label></div>
-                        <div className="flex items-center space-x-2"><Checkbox id="gearRegs" onCheckedChange={c => handleChecklistChange('gearRegulations', !!c)} /><Label htmlFor="gearRegs">Gear follows regulations</Label></div>
-                        <div className="flex items-center space-x-2"><Checkbox id="noIllegal" onCheckedChange={c => handleChecklistChange('noIllegalMods', !!c)} /><Label htmlFor="noIllegal">No illegal modifications</Label></div>
+                        <Input placeholder="Inspector Name" value={inspectorName} onChange={e => setInspectorName(e.target.value)} />
+                        
+                        <Collapsible open={isEditingDetails} onOpenChange={setIsEditingDetails}>
+                            <CollapsibleTrigger asChild>
+                                <Button variant="outline" className="w-full">
+                                    <Edit className="mr-2 h-4 w-4"/> Edit Registration Details
+                                </Button>
+                            </CollapsibleTrigger>
+                            <CollapsibleContent className="space-y-4 pt-4">
+                                {registration.type === 'Vessel' ? (
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <Input value={editableReg?.vesselName} onChange={handleRegDetailChange} name="vesselName" placeholder="Vessel Name" />
+                                        <Input value={editableReg?.vesselType} onChange={handleRegDetailChange} name="vesselType" placeholder="Vessel Type" />
+                                        <Input value={editableReg?.horsePower} onChange={handleRegDetailChange} name="horsePower" placeholder="Horse Power" />
+                                        <Input value={editableReg?.engineMake} onChange={handleRegDetailChange} name="engineMake" placeholder="Engine Make" />
+                                        <Input value={editableReg?.length} onChange={handleRegDetailChange} name="length" placeholder="Length" />
+                                        <Input value={editableReg?.breadth} onChange={handleRegDetailChange} name="breadth" placeholder="Breadth" />
+                                    </div>
+                                ) : (
+                                    <div className="space-y-4">
+                                        <Input value={editableReg?.gearType} onChange={handleRegDetailChange} name="gearType" placeholder="Gear Type" />
+                                        <Textarea value={editableReg?.specifications} onChange={handleRegDetailChange} name="specifications" placeholder="Specifications" />
+                                    </div>
+                                )}
+                                <Button size="sm" className="w-full" onClick={handleEditSubmit}><Save className="mr-2 h-4 w-4"/>Save Details</Button>
+                            </CollapsibleContent>
+                        </Collapsible>
+                        
+                        <div className="space-y-2 pt-2">
+                           <h4 className="font-medium text-sm mb-2">{t("Compliance Checklist")}</h4>
+                            {(registration.type === 'Vessel' ? vesselChecklistItems : gearChecklistItems).map(item => (
+                                <div key={item.id} className="flex items-center space-x-2">
+                                    <Checkbox id={item.id} onCheckedChange={c => handleChecklistChange(item.id as keyof Checklist, !!c)} />
+                                    <Label htmlFor={item.id} className="text-sm font-normal">{item.label}</Label>
+                                </div>
+                            ))}
+                        </div>
+
                         <Textarea placeholder="Inspector notes..." value={inspectorNotes} onChange={e => setInspectorNotes(e.target.value)} />
+                        
+                        <Button variant="outline" type="button" className="w-full" onClick={() => fileInputRef.current?.click()}>
+                            <Upload className="mr-2 h-4 w-4" /> {t("Upload Photos")}
+                        </Button>
+                        <div className="grid grid-cols-3 gap-2">
+                            {photos.map((photo, index) => (
+                                <div key={index} className="relative group">
+                                    <Image src={URL.createObjectURL(photo)} alt={`preview ${index}`} width={100} height={100} className="w-full h-auto rounded-md object-cover"/>
+                                    <Button variant="destructive" size="icon" className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100" onClick={() => removePhoto(index)}><X className="h-4 w-4" /></Button>
+                                </div>
+                            ))}
+                        </div>
+
+                        <Dialog open={isFeeDialogOpen} onOpenChange={setIsFeeDialogOpen}>
+                            <DialogTrigger asChild>
+                                <Button variant="secondary" className="w-full" disabled={!isChecklistComplete}>
+                                    <Receipt className="mr-2 h-4 w-4" /> Fees guideline
+                                </Button>
+                            </DialogTrigger>
+                             <DialogContent className="sm:max-w-2xl">
+                                <DialogHeader>
+                                    <DialogTitle>Fees Guideline</DialogTitle>
+                                    <DialogDescription>Select applicable fees to calculate the total amount.</DialogDescription>
+                                </DialogHeader>
+                                {feeView === 'selection' ? (
+                                    <>
+                                        <ScrollArea className="max-h-[60vh] p-1">
+                                             <div className="space-y-6 p-1">
+                                                {Object.entries({
+                                                    "VESSELS REGISTRATION FEE": feeCategories.vessels,
+                                                    "CERTIFICATES": feeCategories.certificates,
+                                                    "LICENSE FEE: Fisherfolks using nets": feeCategories.nets,
+                                                    "LICENSE FEE: Fisherfolks Using Other Fishing Gears": feeCategories.otherGears,
+                                                    "LICENSE FEE: Fisherfolk using traps/gears": feeCategories.traps,
+                                                    "LICENSE FEE: Fisherfolks Using Hook and Line": feeCategories.hookAndLine,
+                                                }).map(([category, items]) => {
+                                                    const isVesselCategory = category === "VESSELS REGISTRATION FEE" || category === "CERTIFICATES";
+                                                    const isGearCategory = category.startsWith("LICENSE FEE");
+                                                    const isDisabled = (registration?.type === 'Gear' && isVesselCategory) || (registration?.type === 'Vessel' && isGearCategory);
+
+                                                    return (
+                                                    <div key={category} className={cn(isDisabled && "opacity-50 pointer-events-none")}>
+                                                        <h4 className="font-bold mb-2">{category}</h4>
+                                                        <div className="divide-y">
+                                                            {items.map(item => (
+                                                                <div key={item.item} className="grid grid-cols-[auto,1fr,auto] items-center gap-x-4 p-2">
+                                                                    <Checkbox id={item.item} checked={selectedFees[item.item]} onCheckedChange={(checked) => handleFeeSelection(item.item, !!checked)} disabled={isDisabled} />
+                                                                    <div className="flex flex-col"><Label htmlFor={item.item}>{item.item}</Label></div>
+                                                                    <div className="flex items-center gap-2 justify-self-end">
+                                                                        {item.hasQuantity && (<Input type="number" className="w-20 h-8" placeholder="Qty" value={feeQuantities[item.item] || ''} onChange={(e) => handleQuantityChange(item.item, e.target.value)} disabled={!selectedFees[item.item] || isDisabled}/>)}
+                                                                        <div className="text-right w-24">Php {item.fee.toFixed(2)}</div>
+                                                                    </div>
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                )})}
+                                            </div>
+                                        </ScrollArea>
+                                        <Separator />
+                                        <div className="flex justify-between items-center p-4">
+                                            <div className="font-bold text-lg"><span>TOTAL: </span><span>Php {totalFee.toFixed(2)}</span></div>
+                                            <Button onClick={() => setFeeView('summary')}>Proceed</Button>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <div className="p-4">
+                                        <h3 className="text-lg font-bold mb-4">Fee Summary</h3>
+                                        <Table><TableHeader><TableRow><TableHead>Item</TableHead><TableHead className="text-right">Amount</TableHead></TableRow></TableHeader>
+                                            <TableBody>
+                                                {selectedFeeItems.map(item => (
+                                                    <TableRow key={item.item}>
+                                                        <TableCell>{item.item}{item.hasQuantity && feeQuantities[item.item] > 1 && (<span className="text-muted-foreground text-xs ml-2">(x{feeQuantities[item.item]} {item.unit})</span>)}</TableCell>
+                                                        <TableCell className="text-right">Php {(item.hasQuantity ? item.fee * (feeQuantities[item.item] || 1) : item.fee).toFixed(2)}</TableCell>
+                                                    </TableRow>
+                                                ))}
+                                            </TableBody>
+                                        </Table>
+                                        <Separator className="my-4"/><div className="flex justify-between items-center font-bold text-lg"><span>TOTAL:</span><span>Php {totalFee.toFixed(2)}</span></div>
+                                        <div className="flex justify-end gap-2 mt-4">
+                                            <Button variant="outline" onClick={() => setFeeView('selection')}><ArrowLeft className="mr-2 h-4 w-4"/> Back</Button>
+                                            <Button onClick={() => {}}>Submit Fees</Button>
+                                        </div>
+                                    </div>
+                                )}
+                            </DialogContent>
+                        </Dialog>
                     </div>
+                    </ScrollArea>
                     <DialogFooter>
-                        <Button onClick={handleInspectionSubmit} disabled={isInspecting}>Submit Inspection</Button>
+                        <Button onClick={handleInspectionSubmit} disabled={isSubmitting}>Submit Inspection</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -310,7 +553,7 @@ function WorkflowDialogs({ registration, onUpdate }: { registration: Registratio
                         {receiptPhoto && <Image src={URL.createObjectURL(receiptPhoto)} alt="receipt" width={100} height={100} />}
                     </div>
                     <DialogFooter>
-                        <Button onClick={handlePaymentSubmit} disabled={isPaying}>Verify</Button>
+                        <Button onClick={handlePaymentSubmit} disabled={isSubmitting}>Verify</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -327,7 +570,7 @@ function WorkflowDialogs({ registration, onUpdate }: { registration: Registratio
                     <AlertDialogDescription>This will issue a license for "{registration.vesselName || registration.gearType}". This action is final.</AlertDialogDescription>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleIssueLicense} disabled={isLicensing}>Issue License</AlertDialogAction>
+                        <AlertDialogAction onClick={handleIssueLicense} disabled={isSubmitting}>Issue License</AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
@@ -471,3 +714,5 @@ export default function AdminCaravanPage() {
     </div>
   );
 }
+
+    

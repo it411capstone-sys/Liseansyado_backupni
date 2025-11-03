@@ -1,4 +1,5 @@
 
+
 export type Checklist = {
     vesselColor?: boolean;
     maritimeClearance?: boolean;
@@ -21,6 +22,65 @@ export type SubmittedFeeItem = FeeItem & {
 export type FeeSummary = {
     items: SubmittedFeeItem[];
     total: number;
+};
+
+export const feeCategories = {
+    vessels: [
+        { item: "Pump boat less than 10 HP", fee: 330.00 },
+        { item: "Pump boat 10 HP to 16 HP", fee: 360.00 },
+        { item: "Pump boat 16 HP and above but less than 3 G.T", fee: 500.00 },
+        { item: "Non-motorized fishing boat", fee: 50.00 },
+        { item: "Banca with sail (layag)", fee: 50.00 },
+        { item: "Municipal fisherfolk", fee: 50.00 },
+    ],
+    certificates: [
+        { item: "CERTIFICATE OF NUMBER", fee: 120.00 },
+        { item: "PERMIT TO OPERATE", fee: 120.00 },
+        { item: "MOTORBOAT OPERATORS PERMIT", fee: 120.00 },
+    ],
+    nets: [
+        { item: "For each pocot 5 bundles below (length)", fee: 200.00 },
+        { item: "For each pocot 5-10 bundles (length)", fee: 300.00 },
+        { item: "For each additional 1 bundle in length", fee: 50.00, hasQuantity: true, unit: "bundle" },
+        { item: "Anod", fee: 20.00 },
+        { item: "Pamarongoy with motorboat", fee: 100.00 },
+        { item: "Pamarongoy without motorboat", fee: 50.00 },
+        { item: "Palaran or drift gill net (panglaklak) - 1-10m", fee: 100.00 },
+        { item: "Palaran or drift gill net (panglaklak) - 10-25m", fee: 120.00 },
+        { item: "Palaran or drift gill net (panglaklak) - 25m+", fee: 150.00 },
+        { item: "Panganduhaw or Panulid - 20-50m", fee: 200.00 },
+        { item: "Panganduhaw or Panulid - additional 50m", fee: 20.00, hasQuantity: true, unit: "50m" },
+        { item: "Sapyao / sarap", fee: 200.00 },
+        { item: "Pamo / Pamangsi", fee: 600.00 },
+        { item: "Basnig / baling", fee: 800.00 },
+        { item: "Baling (special permit)", fee: 350.00 },
+    ],
+    otherGears: [
+        { item: "Lamp and spear", fee: 50.00 },
+        { item: "Bow and Arrow with light", fee: 100.00 },
+        { item: "Scoop net with light (sarap)", fee: 100.00 },
+        { item: "Jigs (squid – kayongkong. Ect)", fee: 50.00 },
+    ],
+    traps: [
+        { item: "Crab lift net (pintol)", fee: 50.00 },
+        { item: "Crab lift net - In excess to 100 sq.m", fee: 2.00, hasQuantity: true, unit: "sq.m." },
+        { item: "Crab pot (panggal/anglambay/bantak)", fee: 50.00 },
+        { item: "Crab pot - In excess of 100 sq.m.", fee: 2.00, hasQuantity: true, unit: "sq.m." },
+        { item: "Lobster pot (bubo pagbanagan)", fee: 110.00 },
+        { item: "Lobster pot - In excess of 100 sq.m.", fee: 3.00, hasQuantity: true, unit: "sq.m." },
+        { item: "Fish Pot-large (bubo-hampas, pangal, timing)", fee: 110.00 },
+        { item: "Fish Pot-large - In excess of 100 sq.m.", fee: 3.00, hasQuantity: true, unit: "sq.m." },
+        { item: "Squid Pot (bubo pangnokus) Bungsod", fee: 110.00 },
+        { item: "Squid Pot - In excess of 100 sq.m.", fee: 3.00, hasQuantity: true, unit: "sq.m" },
+        { item: "Bungsod", fee: 150.00 },
+    ],
+    hookAndLine: [
+        { item: "Simple Hook and lines (bira-bira; pamingwit; ton-ton)", fee: 100.00 },
+        { item: "Hook and lines with float (pamataw)", fee: 100.00 },
+        { item: "Multiple handline (undak-undak; birabira; tuwang-tuwang)", fee: 100.00 },
+        { item: "Drag handlines (Margati/bahan)", fee: 300.00 },
+        { item: "Troll line (lambu; palangre – lutaw)", fee: 170.00 },
+    ],
 };
 
 export type Inspection = {
@@ -260,3 +320,5 @@ export type AuditLog = {
     };
     details?: Record<string, any>; // For extra context, e.g., { fromStatus: 'Pending', toStatus: 'Approved' }
 };
+
+    
