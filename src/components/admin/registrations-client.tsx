@@ -497,13 +497,7 @@ export function RegistrationsClient({}: RegistrationsClientProps) {
           <Separator />
           <div>
             <h4 className="font-semibold mb-2 text-foreground">{t("Verification Status")}</h4>
-            <div className='grid grid-cols-2 gap-2'>
-              <Link href={`/admin/verification?name=${encodeURIComponent(reg.ownerName)}`} passHref>
-                <Badge variant={reg.boatrVerified ? 'default' : 'destructive'} className='gap-1 w-full justify-center cursor-pointer'>
-                  {reg.boatrVerified ? <ShieldCheck className="h-3.5 w-3.5" /> : <ShieldX className="h-3.5 w-3.5" />}
-                  {t(reg.boatrVerified ? 'BoatR Verified' : 'BoatR Unverified')}
-                </Badge>
-              </Link>
+            <div className='grid grid-cols-1 gap-2'>
               <Link href={`/admin/verification?name=${encodeURIComponent(reg.ownerName)}`} passHref>
                 <Badge variant={reg.fishrVerified ? 'default' : 'destructive'} className='gap-1 w-full justify-center cursor-pointer'>
                   {reg.fishrVerified ? <ShieldCheck className="h-3.5 w-3.5" /> : <ShieldX className="h-3.5 w-3.5" />}
