@@ -94,12 +94,12 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
     const [photos, setPhotos] = useState<File[]>([]);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [inspectorName, setInspectorName] = useState("");
-    const [feeSummary, setFeeSummary] = useState<FeeSummary | null>(null);
     const [isEditingRegDetails, setIsEditingRegDetails] = useState(false);
     const [editableRegDetails, setEditableRegDetails] = useState<Partial<Registration>>({});
     
     // Fee Calculation State
     const [isFeeDialogOpen, setIsFeeDialogOpen] = useState(false);
+    const [feeSummary, setFeeSummary] = useState<FeeSummary | null>(null);
     const [selectedFees, setSelectedFees] = useState<Record<string, boolean>>({});
     const [feeQuantities, setFeeQuantities] = useState<Record<string, number>>({});
     const [totalFee, setTotalFee] = useState(0);
@@ -171,7 +171,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
             setCurrentStep(step);
             setEditableRegDetails(initialRegistration);
             fetchInspection(initialRegistration.id);
-            if (initialRegistration.status === 'Licensed') {
+            if (initialRegistration.status === 'Licensed' || step === 'license') {
                 fetchLicense(initialRegistration.id);
             }
         } else {
@@ -373,14 +373,19 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
             const paymentDetails = {
                 orNumber: orNumber,
                 date: new Date().toISOString(),
-                receiptUrl: receiptUrl,
+                receiptUrl: receiptUrl || undefined,
             };
             
-            await updateDoc(doc(db, "caravan", registration.id), {
+            const updates: Partial<Registration> = {
                 status: 'Paid',
-                paymentDetails: paymentDetails,
                 history: [...registration.history, { action: 'Payment Verified', date: new Date().toISOString(), actor: userData.displayName }],
-            });
+            };
+            
+            if (paymentDetails.orNumber || paymentDetails.receiptUrl) {
+                updates.paymentDetails = paymentDetails as any;
+            }
+
+            await updateDoc(doc(db, "caravan", registration.id), updates);
             await createAuditLog(user.uid, userData.displayName, 'MAO_PAYMENT_VERIFIED', registration.id, { orNumber });
             toast({ title: "Payment Verified", description: `Registration ${registration.id} marked as Paid.` });
             setRegistration(prev => prev ? {...prev, status: 'Paid'} : null);
@@ -709,25 +714,68 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
         );
     };
 
-    const renderViewRegistrationStep = () => (
-        <div className="space-y-4">
-            <h3 className="font-semibold text-lg">Registration Details for {registration?.id}</h3>
-            {registration?.type === 'Vessel' ? (
-                 <>
-                    <p><strong>Vessel Name:</strong> {registration.vesselName}</p>
-                    <p><strong>Vessel Type:</strong> {registration.vesselType}</p>
-                    <p><strong>Horse Power:</strong> {registration.horsePower}</p>
-                    <p><strong>Engine Make:</strong> {registration.engineMake}</p>
-                    {/* ... other read-only fields ... */}
-                </>
-            ) : (
-                <>
-                    <p><strong>Gear Type:</strong> {registration?.gearType}</p>
-                    <p><strong>Specifications:</strong> {registration?.specifications}</p>
-                </>
-            )}
-        </div>
-    );
+    const renderViewRegistrationStep = () => {
+        if (!registration) {
+            return <p>Loading registration details...</p>;
+        }
+
+        const detailItem = (label: string, value: string | undefined | null) => (
+            value ? (
+                <div>
+                    <p className="text-sm font-semibold text-muted-foreground">{label}</p>
+                    <p>{value}</p>
+                </div>
+            ) : null
+        );
+
+        return (
+            <div className="space-y-6">
+                <h3 className="font-semibold text-lg">Registration Details for {registration.id}</h3>
+                
+                <Card>
+                    <CardHeader><CardTitle>Owner Information</CardTitle></CardHeader>
+                    <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                        {detailItem("Name", registration.ownerName)}
+                        {detailItem("Email", registration.email)}
+                        {detailItem("Contact", registration.contact)}
+                        {detailItem("Address", registration.address)}
+                    </CardContent>
+                </Card>
+
+                {registration.type === 'Vessel' ? (
+                    <Card>
+                        <CardHeader><CardTitle>Vessel Details</CardTitle></CardHeader>
+                        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                            {detailItem("Vessel Name", registration.vesselName)}
+                            {detailItem("Vessel Type", registration.vesselType)}
+                            {detailItem("Horse Power", registration.horsePower)}
+                            {detailItem("Engine Make", registration.engineMake)}
+                            {detailItem("Engine S/N", registration.engineSerialNumber)}
+                            {detailItem("Gross Tonnage", registration.grossTonnage)}
+                            {detailItem("Length", registration.length)}
+                            {detailItem("Breadth", registration.breadth)}
+                            {detailItem("Depth", registration.depth)}
+                            {detailItem("Place Built", registration.placeBuilt)}
+                            {detailItem("Material Used", registration.materialUsed)}
+                            {detailItem("Home Port", registration.homePort)}
+                            {detailItem("MFVR No.", registration.mfvrNo)}
+                            {detailItem("SSENS No.", registration.ssensNo)}
+                            {detailItem("MG Clearance No.", registration.mgClearanceNo)}
+                        </CardContent>
+                    </Card>
+                ) : (
+                    <Card>
+                        <CardHeader><CardTitle>Gear Details</CardTitle></CardHeader>
+                        <CardContent className="grid grid-cols-1 gap-4 text-sm">
+                            {detailItem("Gear Type", registration.gearType)}
+                            {detailItem("Specifications", registration.specifications)}
+                        </CardContent>
+                    </Card>
+                )}
+            </div>
+        );
+    };
+
      const renderViewReceiptStep = () => (
         <div className="space-y-4">
             <h3 className="font-semibold text-lg">E-Receipt for {registration?.id}</h3>
