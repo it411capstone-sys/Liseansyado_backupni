@@ -96,6 +96,12 @@ function CreateCaravanRegistrationDialog({ onRegistrationCreated }: { onRegistra
                 </Button>
             </DialogTrigger>
             <DialogContent className="max-w-4xl">
+                 <DialogHeader>
+                    <DialogTitle>On-site Registration</DialogTitle>
+                    <DialogDescription>
+                        Complete the fisherfolk and asset details for this new registration.
+                    </DialogDescription>
+                </DialogHeader>
                  <ScrollArea className="max-h-[80vh] p-6">
                     {step === 1 && <RegistrationForm onNext={handleNext} />}
                     {step === 2 && ownerInfo && <FisherfolkRegisterDetailsPage ownerInfo={ownerInfo} onBack={handleBack} />}
