@@ -846,7 +846,7 @@ function AdminInspectionsPageContent() {
                                         onChange={handlePhotoUpload}
                                         className="hidden"
                                     />
-                                    <Button variant="outline" className="w-full" onClick={() => fileInputRef.current?.click()}>
+                                    <Button variant="outline" type="button" className="w-full" onClick={() => fileInputRef.current?.click()}>
                                         <Upload className="mr-2 h-4 w-4" /> {t("Upload Photos")}
                                     </Button>
                                     {photos.length > 0 && (
