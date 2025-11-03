@@ -1,5 +1,5 @@
 
-import { Home, FileText, CalendarCheck, BarChart2, MessageSquare, Bell, FilePlus2, Wallet, List, Settings, ShieldCheck, Award, RefreshCw, ScanSearch } from 'lucide-react';
+import { Home, FileText, CalendarCheck, BarChart2, MessageSquare, Bell, FilePlus2, Wallet, List, Settings, ShieldCheck, Award, RefreshCw, ScanSearch, Ship } from 'lucide-react';
 
 export type NavItem = {
   href: string;
@@ -14,6 +14,7 @@ export const adminNavItems: NavItem[] = [
     { href: '/admin/inspections', label: 'Inspection', icon: CalendarCheck },
     { href: '/admin/payments', label: 'Payment', icon: Wallet },
     { href: '/admin/licenses', label: 'License', icon: Award },
+    { href: '/admin/caravan', label: 'Caravan', icon: Ship },
     { href: '/admin/feedbacks', label: 'Messages', icon: MessageSquare },
 ];
 

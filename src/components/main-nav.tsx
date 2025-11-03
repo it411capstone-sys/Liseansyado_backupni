@@ -19,6 +19,7 @@ type UnreadCounts = {
     Feedback: number;
     Notifications: number; 
     Messages: number;
+    Caravan: number;
 };
 
 export function MainNav({
@@ -39,6 +40,7 @@ export function MainNav({
       Feedback: 0,
       Notifications: 0,
       Messages: 0,
+      Caravan: 0,
   });
    const [fisherfolkUnreadCounts, setFisherfolkUnreadCounts] = useState({
       notifications: 0,

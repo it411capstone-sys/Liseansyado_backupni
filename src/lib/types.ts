@@ -174,6 +174,14 @@ export type License = {
   address?: string;
 }
 
+export type CaravanEvent = {
+    id: string;
+    name: string;
+    location: string;
+    date: string;
+    attendees: string[]; // List of fisherfolk uids
+};
+
 export type AuditLogAction =
   // Page Views
   | 'ADMIN_PAGE_VIEW'
@@ -222,7 +230,10 @@ export type AuditLogAction =
   // Admin Actions: Messages
   | 'ADMIN_MESSAGE_VIEWED'
   | 'ADMIN_MESSAGE_STATUS_CHANGED'
-  | 'ADMIN_MESSAGE_REPLIED';
+  | 'ADMIN_MESSAGE_REPLIED'
+  // Admin Actions: Caravan
+  | 'ADMIN_CARAVAN_EVENT_CREATED'
+  | 'ADMIN_CARAVAN_EVENT_DELETED';
 
 export type AuditLog = {
     id: string; // Firestore document ID
@@ -231,7 +242,7 @@ export type AuditLog = {
     userName: string; // Name of the user for readability
     action: AuditLogAction;
     target: {
-        type: 'registration' | 'payment' | 'user' | 'inspection' | 'license' | 'message' | 'verification';
+        type: 'registration' | 'payment' | 'user' | 'inspection' | 'license' | 'message' | 'verification' | 'caravan';
         id: string; // Document ID of the affected resource
     };
     details?: Record<string, any>; // For extra context, e.g., { fromStatus: 'Pending', toStatus: 'Approved' }
