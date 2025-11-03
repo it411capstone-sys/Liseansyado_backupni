@@ -147,6 +147,7 @@ function AdminInspectionsPageContent() {
     
     // State for editable registration details
     const [editableRegDetails, setEditableRegDetails] = useState<Partial<Registration>>({});
+    const [isEditingDetails, setIsEditingDetails] = useState(false);
 
     useEffect(() => {
         if (user && userData) {
@@ -420,6 +421,7 @@ function AdminInspectionsPageContent() {
                 title: "Registration Details Saved",
                 description: `Changes for ${registration.id} have been saved.`,
             });
+            setIsEditingDetails(false);
         } catch (error) {
             console.error("Error saving registration details: ", error);
             toast({ variant: "destructive", title: "Error", description: "Could not save registration details." });
@@ -764,7 +766,7 @@ function AdminInspectionsPageContent() {
                                 />
                             </div>
 
-                            <Collapsible>
+                            <Collapsible open={isEditingDetails} onOpenChange={setIsEditingDetails}>
                                 <CollapsibleTrigger asChild>
                                     <Button variant="outline" className="w-full">
                                         <Edit className="mr-2 h-4 w-4"/>
@@ -1156,4 +1158,3 @@ export default function AdminInspectionsPage() {
         </Suspense>
     );
 }
-
