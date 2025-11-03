@@ -47,7 +47,7 @@ export default function AdminVerificationPage() {
     const { toast } = useToast();
     const { user, userData } = useAuth();
     const [currentDocUrl, setCurrentDocUrl] = useState<string | null>(null);
-    const [pendingStatuses, setPendingStatuses] = useState<Partial<Pick<VerificationSubmission, 'fishRStatus' | 'boatRStatus' | 'barangayCertStatus' | 'cedulaStatus'>>>({});
+    const [pendingStatuses, setPendingStatuses] = useState<Partial<Pick<VerificationSubmission, 'fishRStatus' | 'barangayCertStatus' | 'cedulaStatus'>>>({});
     const [sortOption, setSortOption] = useState<string>("date-desc");
     const [statusFilters, setStatusFilters] = useState<string[]>([]);
     const [isDocViewerOpen, setIsDocViewerOpen] = useState(false);
@@ -90,7 +90,6 @@ export default function AdminVerificationPage() {
             if (currentSelectedInList) {
                 setPendingStatuses({
                     fishRStatus: currentSelectedInList.fishRStatus,
-                    boatRStatus: currentSelectedInList.boatRStatus,
                     barangayCertStatus: currentSelectedInList.barangayCertStatus,
                     cedulaStatus: currentSelectedInList.cedulaStatus,
                 });
@@ -102,7 +101,7 @@ export default function AdminVerificationPage() {
     }, [selectedSubmission, submissions, user, userData]);
 
 
-    const handleStatusChange = (type: 'fishR' | 'boatR' | 'barangayCert' | 'cedula', newStatus: VerificationStatus) => {
+    const handleStatusChange = (type: 'fishR' | 'barangayCert' | 'cedula', newStatus: VerificationStatus) => {
         if (!user || !userData || !selectedSubmission) return;
 
         setPendingStatuses(prev => ({
@@ -142,9 +141,9 @@ export default function AdminVerificationPage() {
                 message = "Congratulations! Your account is now fully verified. You can now access all features.";
                 type = 'Success';
             } else if (anyRejected) {
-                const reasons = (['fishR', 'boatR', 'barangayCert', 'cedula'] as const)
+                const reasons = (['fishR', 'barangayCert', 'cedula'] as const)
                     .filter(key => pendingStatuses[`${key}Status`] === 'Rejected')
-                    .map(key => key === 'fishR' ? 'FishR ID' : key === 'boatR' ? 'BoatR ID' : key === 'barangayCert' ? 'Barangay Certificate' : 'Cedula')
+                    .map(key => key === 'fishR' ? 'FishR ID' : key === 'barangayCert' ? 'Barangay Certificate' : 'Cedula')
                     .join(', ');
 
                 await updateDoc(fisherfolkDocRef, { isVerified: false });
@@ -305,17 +304,6 @@ export default function AdminVerificationPage() {
                     onReject={() => handleStatusChange('fishR', 'Rejected')}
                     onReset={() => handleStatusChange('fishR', 'Pending')}
                 />
-                 {selectedSubmission.boatRId !== "N/A" && (
-                     <VerificationItem
-                        title="BoatR ID Verification"
-                        idValue={selectedSubmission.boatRId}
-                        status={pendingStatuses.boatRStatus || 'Pending'}
-                        onApprove={() => handleStatusChange('boatR', 'Approved')}
-                        onReject={() => handleStatusChange('boatR', 'Rejected')}
-                        onReset={() => handleStatusChange('boatR', 'Pending')}
-                        optional
-                    />
-                 )}
                  <VerificationItem 
                     title="Barangay Certificate"
                     docUrl={selectedSubmission.barangayCertUrl}
@@ -476,4 +464,5 @@ export default function AdminVerificationPage() {
     </Dialog>
   );
 }
+
 
