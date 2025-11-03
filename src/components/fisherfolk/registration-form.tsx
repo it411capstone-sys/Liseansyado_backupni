@@ -26,8 +26,10 @@ import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import { useAuth } from "@/hooks/use-auth";
 import { registrations } from "@/lib/data";
 import { db } from "@/lib/firebase";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot, collection, query, getDocs } from "firebase/firestore";
 import { VerificationSubmission } from "@/lib/types";
+import { usePathname } from "next/navigation";
+
 
 const cantilanBarangays = [
     "Bugsukan",
@@ -87,6 +89,8 @@ export function RegistrationForm({ onNext }: RegistrationFormProps) {
     const { t } = useTranslation();
     const { user, userData } = useAuth();
     const [isOutsider, setIsOutsider] = useState<boolean>(false);
+    const pathname = usePathname();
+    const isCaravan = pathname.includes('/admin/caravan');
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -105,12 +109,25 @@ export function RegistrationForm({ onNext }: RegistrationFormProps) {
   });
 
   useEffect(() => {
-    const today = new Date().toISOString().split('T')[0];
-    const nextControlNo = registrations.length + 1;
-    form.setValue("date", today);
-    form.setValue("controlNo", `LSA-2024-${String(nextControlNo).padStart(4, '0')}`);
+    const setControlAndDate = async () => {
+        const today = new Date().toISOString().split('T')[0];
+        form.setValue("date", today);
+        
+        let collectionRef;
+        if (isCaravan) {
+            collectionRef = collection(db, "caravan");
+        } else {
+            collectionRef = collection(db, "registrations");
+        }
+        const snapshot = await getDocs(collectionRef);
+        const nextControlNo = snapshot.size + 1;
+        const prefix = isCaravan ? "CAR" : "LSA";
+        form.setValue("controlNo", `${prefix}-2024-${String(nextControlNo).padStart(4, '0')}`);
+    }
+
+    setControlAndDate();
     
-    if(userData && user) {
+    if(userData && user && !isCaravan) {
         form.setValue("ownerName", userData.displayName);
         form.setValue("email", userData.email);
         form.setValue("contact", userData.contact || "");
@@ -125,7 +142,7 @@ export function RegistrationForm({ onNext }: RegistrationFormProps) {
         });
         return () => unsub();
     }
-  }, [form, userData, user]);
+  }, [form, userData, user, isCaravan]);
 
 
   function onSubmit(values: z.infer<typeof formSchema>) {
@@ -185,7 +202,7 @@ export function RegistrationForm({ onNext }: RegistrationFormProps) {
                         <FormItem>
                         <FormLabel>{t("FishR No.")}</FormLabel>
                         <FormControl>
-                            <Input {...field} readOnly className="bg-muted" />
+                            <Input {...field} readOnly={!isCaravan} className={!isCaravan ? "bg-muted" : ""} />
                         </FormControl>
                         </FormItem>
                     )}
@@ -217,7 +234,7 @@ export function RegistrationForm({ onNext }: RegistrationFormProps) {
                     <FormItem>
                     <FormLabel>{t("Full Name")}</FormLabel>
                     <FormControl>
-                        <Input placeholder={t("Enter owner's full name")} {...field} readOnly className="bg-muted"/>
+                        <Input placeholder={t("Enter owner's full name")} {...field} readOnly={!isCaravan} className={!isCaravan ? "bg-muted" : ""}/>
                     </FormControl>
                     <FormMessage />
                     </FormItem>
@@ -231,7 +248,7 @@ export function RegistrationForm({ onNext }: RegistrationFormProps) {
                         <FormItem>
                         <FormLabel>{t("Email Address")}</FormLabel>
                         <FormControl>
-                            <Input type="email" placeholder={t("e.g., juan@email.com")} {...field} readOnly className="bg-muted"/>
+                            <Input type="email" placeholder={t("e.g., juan@email.com")} {...field} readOnly={!isCaravan} className={!isCaravan ? "bg-muted" : ""}/>
                         </FormControl>
                         <FormMessage />
                         </FormItem>
@@ -244,7 +261,7 @@ export function RegistrationForm({ onNext }: RegistrationFormProps) {
                         <FormItem>
                         <FormLabel>{t("Contact Number")}</FormLabel>
                         <FormControl>
-                            <Input placeholder={t("e.g., 09123456789")} {...field} readOnly className="bg-muted" />
+                            <Input placeholder={t("e.g., 09123456789")} {...field} readOnly={!isCaravan} className={!isCaravan ? "bg-muted" : ""} />
                         </FormControl>
                         <FormMessage />
                         </FormItem>

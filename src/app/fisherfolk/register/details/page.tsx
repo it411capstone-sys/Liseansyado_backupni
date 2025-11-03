@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useState, useEffect, useRef } from "react";
-import { collection, onSnapshot, doc, setDoc, addDoc } from "firebase/firestore";
+import { collection, onSnapshot, doc, setDoc, addDoc, getDocs } from "firebase/firestore";
 import { db, storage } from "@/lib/firebase";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { compressImage } from "@/lib/image-compression";
@@ -31,7 +31,7 @@ import Image from "next/image";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAuth } from "@/hooks/use-auth";
 import type { Registration, AuditLogAction } from "@/lib/types";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 
 const formSchema = z.object({
   registrationType: z.enum(["vessel", "gear"], { required_error: "You need to select a registration type."}),
@@ -45,6 +45,12 @@ const formSchema = z.object({
   length: z.string().optional(),
   breadth: z.string().optional(),
   depth: z.string().optional(),
+  placeBuilt: z.string().optional(),
+  materialUsed: z.string().optional(),
+  homePort: z.string().optional(),
+  mfvrNo: z.string().optional(),
+  ssensNo: z.string().optional(),
+  mgClearanceNo: z.string().optional(),
   gearId: z.string().optional(),
   gearType: z.string().optional(),
   specifications: z.string().optional(),
@@ -57,13 +63,6 @@ const formSchema = z.object({
     if (data.registrationType === 'vessel') {
         if (!data.vesselName) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Vessel name is required.", path: ["vesselName"] });
         if (!data.vesselType) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Vessel type is required.", path: ["vesselType"] });
-        if (!data.horsePower) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Horse power is required.", path: ["horsePower"] });
-        if (!data.engineMake) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Engine make is required.", path: ["engineMake"] });
-        if (!data.engineSerialNumber) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Engine serial number is required.", path: ["engineSerialNumber"] });
-        if (!data.grossTonnage) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Gross tonnage is required.", path: ["grossTonnage"] });
-        if (!data.length) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Length is required.", path: ["length"] });
-        if (!data.breadth) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Breadth is required.", path: ["breadth"] });
-        if (!data.depth) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Depth is required.", path: ["depth"] });
     }
 
     if (data.registrationType === 'gear') {
@@ -153,15 +152,18 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack }: Fis
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const router = useRouter();
+  const pathname = usePathname();
+  const isCaravan = pathname.includes('/admin/caravan');
 
   useEffect(() => {
-    const unsub = onSnapshot(collection(db, "registrations"), (snapshot) => {
+    const collectionName = isCaravan ? "caravan" : "registrations";
+    const unsub = onSnapshot(collection(db, collectionName), (snapshot) => {
       const regs: Registration[] = [];
       snapshot.forEach((doc) => regs.push(doc.data() as Registration));
       setRegistrations(regs);
     });
     return () => unsub();
-  }, []);
+  }, [isCaravan]);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -182,11 +184,41 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack }: Fis
       length: "",
       breadth: "",
       depth: "",
+      placeBuilt: "",
+      materialUsed: "",
+      homePort: "",
+      mfvrNo: "",
+      ssensNo: "",
+      mgClearanceNo: "",
       gearId: "",
       gearType: "",
       specifications: "",
     },
   });
+  
+  useEffect(() => {
+    const { length, breadth, depth, vesselType } = form.watch();
+    if (registrationType === 'vessel') {
+        const L = parseFloat(length || '0');
+        const B = parseFloat(breadth || '0');
+        const D = parseFloat(depth || '0');
+
+        if (L > 0 && B > 0 && D > 0) {
+            let constant = 0.5; // Default for simple boats
+            const type = vesselType?.toLowerCase() || '';
+            if (type.includes('power') || type.includes('motor')) {
+                constant = 0.67;
+            } else if (type.includes('sail') && type.includes('keel')) {
+                constant = 0.375;
+            } else if (type.includes('sail')) {
+                constant = 0.5;
+            }
+
+            const gt = (constant * L * B * D) / 100;
+            form.setValue('grossTonnage', gt.toFixed(2));
+        }
+    }
+  }, [form.watch('length'), form.watch('breadth'), form.watch('depth'), form.watch('vesselType'), registrationType, form]);
 
   useEffect(() => {
     const getNextId = (prefix: string, type: 'Vessel' | 'Gear') => {
@@ -203,22 +235,31 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack }: Fis
 
     form.setValue('registrationType', registrationType);
     
+    const vesselId = registrationType === 'vessel' ? getNextId('VES', 'Vessel') : '';
+    const gearId = registrationType === 'gear' ? getNextId('GEAR', 'Gear') : '';
+
     form.reset({
       ...form.getValues(),
       registrationType: registrationType,
-      vesselId: registrationType === 'vessel' ? getNextId('VES', 'Vessel') : '',
-      gearId: registrationType === 'gear' ? getNextId('GEAR', 'Gear') : '',
-      vesselName: '',
-      vesselType: '',
-      horsePower: '',
-      engineMake: '',
-      engineSerialNumber: '',
-      grossTonnage: '',
-      length: '',
-      breadth: '',
-      depth: '',
-      gearType: '',
-      specifications: '',
+      vesselId,
+      gearId,
+      vesselName: "",
+      vesselType: "",
+      horsePower: "",
+      engineMake: "",
+      engineSerialNumber: "",
+      grossTonnage: "",
+      length: "",
+      breadth: "",
+      depth: "",
+      placeBuilt: "",
+      materialUsed: "",
+      homePort: "",
+      mfvrNo: "",
+      ssensNo: "",
+      mgClearanceNo: "",
+      gearType: "",
+      specifications: "",
     });
   }, [registrationType, form, registrations]);
 
@@ -238,7 +279,7 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack }: Fis
 
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    if (!userData || !user) {
+    if (!isCaravan && (!userData || !user)) {
         toast({
             variant: "destructive",
             title: "Not logged in",
@@ -249,22 +290,22 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack }: Fis
     
     setIsSubmitting(true);
     
+    const collectionName = isCaravan ? "caravan" : "registrations";
     const registrationId = values.registrationType === 'vessel' ? values.vesselId! : values.gearId!;
-    const photoUrls: string[] = [];
+    const photoUrls: { name: string, url: string }[] = [];
 
     try {
-        // Upload photos to Firebase Storage
         for (const photo of photos) {
             const compressedPhoto = await compressImage(photo);
             const photoRef = ref(storage, `registrations/${registrationId}/${compressedPhoto.name}`);
             await uploadBytes(photoRef, compressedPhoto);
             const url = await getDownloadURL(photoRef);
-            photoUrls.push(url);
+            photoUrls.push({ name: compressedPhoto.name, url: url });
         }
 
         const newRegistration: Registration = {
             id: registrationId,
-            ownerId: user.uid,
+            ownerId: user?.uid || 'caravan_admin',
             ownerName: values.ownerName,
             email: values.email,
             contact: values.contact,
@@ -275,29 +316,45 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack }: Fis
             registrationDate: new Date().toISOString().split('T')[0],
             expiryDate: new Date(new Date().getFullYear(), 11, 31).toISOString().split('T')[0],
             status: 'Pending',
-            vesselDetails: values.registrationType === 'vessel' ? `Name: ${values.vesselName}, Type: ${values.vesselType}, HP: ${values.horsePower}, Make: ${values.engineMake}, S/N: ${values.engineSerialNumber}, GT: ${values.grossTonnage}, L: ${values.length}, B: ${values.breadth}, D: ${values.depth}` : 'N/A',
+            vesselDetails: values.registrationType === 'vessel' ? `Name: ${values.vesselName}, Type: ${values.vesselType}, HP: ${values.horsePower}, Make: ${values.engineMake}, S/N: ${values.engineSerialNumber}, GT: ${values.grossTonnage}, L: ${values.length}, B: ${values.breadth}, D: ${values.depth}, Place Built: ${values.placeBuilt}, Material: ${values.materialUsed}, Home Port: ${values.homePort}, MFVR NO: ${values.mfvrNo}, SSENS NO: ${values.ssensNo}, MG Clearance NO: ${values.mgClearanceNo}` : 'N/A',
             fishingGearDetails: values.registrationType === 'gear' ? `Type: ${values.gearType}, Specs: ${values.specifications}` : 'N/A',
             fishermanProfile: `FishR No: ${values.fishrNo}`,
             history: [{ action: 'Submitted', date: new Date().toISOString().split('T')[0], actor: values.ownerName }],
             boatrVerified: !!values.fishrNo,
             fishrVerified: !!values.fishrNo,
-            photos: photoUrls,
+            photos: photoUrls.map(p => p.url),
+            vesselType: values.vesselType,
+            horsePower: values.horsePower,
+            engineMake: values.engineMake,
+            engineSerialNumber: values.engineSerialNumber,
+            grossTonnage: values.grossTonnage,
+            length: values.length,
+            breadth: values.breadth,
+            depth: values.depth,
+            placeBuilt: values.placeBuilt,
+            materialUsed: values.materialUsed,
+            homePort: values.homePort,
+            mfvrNo: values.mfvrNo,
+            ssensNo: values.ssensNo,
+            mgClearanceNo: values.mgClearanceNo,
+            specifications: values.specifications,
         };
         
-        // Save to Firestore
-        await setDoc(doc(db, "registrations", registrationId), newRegistration);
+        await setDoc(doc(db, collectionName, registrationId), newRegistration);
         
-        // Create admin notification
-        await addDoc(collection(db, "adminNotifications"), {
-            date: new Date().toISOString(),
-            title: "New Registration",
-            message: `${values.ownerName} submitted a new ${values.registrationType} registration for "${values.vesselName || values.gearType}".`,
-            category: 'Registration',
-            isRead: false,
-            link: `/admin/registrations?id=${registrationId}`
-        });
+        if (!isCaravan) {
+            await addDoc(collection(db, "adminNotifications"), {
+                date: new Date().toISOString(),
+                title: "New Registration",
+                message: `${values.ownerName} submitted a new ${values.registrationType} registration for "${values.vesselName || values.gearType}".`,
+                category: 'Registration',
+                isRead: false,
+                link: `/admin/registrations?id=${registrationId}`
+            });
 
-        await createAuditLog(user.uid, userData.displayName, 'FISHERFOLK_REGISTRATION_SUBMITTED', registrationId);
+            await createAuditLog(user!.uid, userData!.displayName, 'FISHERFOLK_REGISTRATION_SUBMITTED', registrationId);
+        }
+
 
         toast({
             title: "Registration Submitted!",
@@ -305,7 +362,11 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack }: Fis
         });
 
         setIsSummaryOpen(false);
-        router.push('/fisherfolk/my-registrations');
+        if (isCaravan) {
+            window.location.reload();
+        } else {
+            router.push('/fisherfolk/my-registrations');
+        }
 
     } catch (error) {
         console.error("Registration submission error: ", error);
@@ -396,7 +457,7 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack }: Fis
                       <FormField control={form.control} name="grossTonnage" render={({ field }) => (
                         <FormItem>
                           <FormLabel>{t("Gross Tonnage")}</FormLabel>
-                          <FormControl><Input placeholder="e.g., 3 GT" {...field} /></FormControl>
+                          <FormControl><Input placeholder="e.g., 3 GT" {...field} readOnly className="bg-muted"/></FormControl>
                           <FormMessage />
                         </FormItem>
                       )} />
@@ -419,6 +480,44 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack }: Fis
                           <FormLabel>{t("Depth")}</FormLabel>
                           <FormControl><Input placeholder="e.g., 1.5m" {...field} /></FormControl>
                           <FormMessage />
+                        </FormItem>
+                      )} />
+                    </div>
+                     <div className="grid md:grid-cols-2 gap-4">
+                      <FormField control={form.control} name="placeBuilt" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Place Built</FormLabel>
+                          <FormControl><Input placeholder="e.g., Cantilan" {...field} /></FormControl>
+                        </FormItem>
+                      )} />
+                      <FormField control={form.control} name="materialUsed" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Material Used</FormLabel>
+                          <FormControl><Input placeholder="e.g., Wood" {...field} /></FormControl>
+                        </FormItem>
+                      )} />
+                       <FormField control={form.control} name="homePort" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Home Port</FormLabel>
+                          <FormControl><Input placeholder="e.g., Consuelo Port" {...field} /></FormControl>
+                        </FormItem>
+                      )} />
+                      <FormField control={form.control} name="mfvrNo" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>MFVR No.</FormLabel>
+                          <FormControl><Input {...field} /></FormControl>
+                        </FormItem>
+                      )} />
+                       <FormField control={form.control} name="ssensNo" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>SSENS No.</FormLabel>
+                          <FormControl><Input {...field} /></FormControl>
+                        </FormItem>
+                      )} />
+                      <FormField control={form.control} name="mgClearanceNo" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>MG Clearance No.</FormLabel>
+                          <FormControl><Input {...field} /></FormControl>
                         </FormItem>
                       )} />
                     </div>
@@ -543,6 +642,12 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack }: Fis
                         <p><strong>{t("Length")}:</strong> {formValues.length}</p>
                         <p><strong>{t("Breadth")}:</strong> {formValues.breadth}</p>
                         <p><strong>{t("Depth")}:</strong> {formValues.depth}</p>
+                        <p><strong>Place Built:</strong> {formValues.placeBuilt}</p>
+                        <p><strong>Material Used:</strong> {formValues.materialUsed}</p>
+                        <p><strong>Home Port:</strong> {formValues.homePort}</p>
+                        <p><strong>MFVR No.:</strong> {formValues.mfvrNo}</p>
+                        <p><strong>SSENS No.:</strong> {formValues.ssensNo}</p>
+                        <p><strong>MG Clearance No.:</strong> {formValues.mgClearanceNo}</p>
                     </>
                 ) : (
                     <>
