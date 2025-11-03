@@ -159,13 +159,39 @@ export const LicenseTemplate = React.forwardRef<HTMLDivElement, LicenseTemplateP
                         </>
                     ) : (
                          <>
-                            <div className="space-y-1">
-                                <p><strong>Gear Type:</strong> {registration.gearType}</p>
-                                <p><strong>Specifications:</strong> {registration.specifications}</p>
+                            <div className="space-y-2">
+                                <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase">Gear Type</p>
+                                    <p className="border bg-gray-50 p-2 text-sm rounded-md">{registration.gearType}</p>
+                                </div>
+                                <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase">Specifications</p>
+                                    <p className="border bg-gray-50 p-2 text-sm rounded-md h-24">{registration.specifications}</p>
+                                </div>
                             </div>
-                             <div className="space-y-1">
-                                <p><strong>Date Issued:</strong> {license.issueDate}</p>
-                                <p><strong>Date of Expiry:</strong> {license.expiryDate}</p>
+                            <div className="space-y-2">
+                                <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase">Date Issued</p>
+                                    <p className="border bg-gray-50 p-2 text-sm rounded-md">{license.issueDate}</p>
+                                </div>
+                                <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase">Date of Expiry</p>
+                                    <p className="border bg-gray-50 p-2 text-sm rounded-md">{license.expiryDate}</p>
+                                </div>
+                                <div className="mt-4">
+                                    <p className="text-xs font-bold uppercase">Photos</p>
+                                    <div className="grid grid-cols-2 gap-2 mt-1">
+                                        {inspection?.photos && inspection.photos.length > 0 ? (
+                                            inspection.photos.slice(0, 2).map((photo, index) => (
+                                                <div key={index} className="border p-1 rounded-md">
+                                                    <Image src={photo.url} alt={`Inspection photo ${index + 1}`} width={150} height={150} className="w-full h-auto object-cover"/>
+                                                </div>
+                                            ))
+                                        ) : (
+                                            <p className="text-xs text-gray-500 col-span-3">No inspection photos available.</p>
+                                        )}
+                                    </div>
+                                </div>
                             </div>
                         </>
                     )}
