@@ -1,4 +1,5 @@
 
+
 export type Checklist = {
     vesselMatch: boolean;
     gearMatch: boolean;
@@ -77,6 +78,15 @@ export type Registration = {
   fishrVerified: boolean;
   photos: string[];
   renewalFor?: string;
+  vesselType?: string;
+  horsePower?: string;
+  engineMake?: string;
+  engineSerialNumber?: string;
+  grossTonnage?: string;
+  length?: string;
+  breadth?: string;
+  depth?: string;
+  specifications?: string;
 };
 
 export type Feedback = {

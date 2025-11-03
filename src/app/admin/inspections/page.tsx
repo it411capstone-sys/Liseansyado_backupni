@@ -298,12 +298,35 @@ function AdminInspectionsPageContent() {
 
             const registration = allRegistrations.find(r => r.id === inspection.registrationId);
             if(registration) {
-                setEditableRegDetails({
+                const isVessel = registration.type === 'Vessel';
+                const initialDetails: Partial<Registration> = {
                     vesselName: registration.vesselName,
                     gearType: registration.gearType,
-                    vesselDetails: registration.vesselDetails,
-                    fishingGearDetails: registration.fishingGearDetails,
-                });
+                };
+                
+                if (isVessel) {
+                    const details = registration.vesselDetails.split(', ').reduce((acc, detail) => {
+                      const [key, value] = detail.split(': ');
+                      if (key && value) {
+                          const camelCaseKey = key.toLowerCase().replace(/ \w/g, c => c.toUpperCase().slice(1)).replace(/[^a-zA-Z0-9]/g, '');
+                          (acc as any)[camelCaseKey] = value;
+                      }
+                      return acc;
+                    }, {} as any);
+                    initialDetails.vesselType = details.type;
+                    initialDetails.horsePower = details.hp;
+                    initialDetails.engineMake = details.make;
+                    initialDetails.engineSerialNumber = details.sn;
+                    initialDetails.grossTonnage = details.gt;
+                    initialDetails.length = details.l;
+                    initialDetails.breadth = details.b;
+                    initialDetails.depth = details.d;
+                } else {
+                    const details = registration.fishingGearDetails.split(', Specs: ');
+                    initialDetails.specifications = details[1] || '';
+                }
+                
+                setEditableRegDetails(initialDetails);
             }
         }
     };
@@ -378,7 +401,15 @@ function AdminInspectionsPageContent() {
             const registration = allRegistrations.find(r => r.id === selectedInspectionToConduct.registrationId);
             if (registration) {
                 const regRef = doc(db, registration.id.startsWith('REN-') ? 'licenseRenewals' : 'registrations', registration.id);
-                await updateDoc(regRef, editableRegDetails);
+
+                let updatedRegData: Partial<Registration> = { ...editableRegDetails };
+                if (registration.type === 'Vessel') {
+                    updatedRegData.vesselDetails = `Name: ${editableRegDetails.vesselName}, Type: ${editableRegDetails.vesselType}, HP: ${editableRegDetails.horsePower}, Make: ${editableRegDetails.engineMake}, S/N: ${editableRegDetails.engineSerialNumber}, GT: ${editableRegDetails.grossTonnage}, L: ${editableRegDetails.length}, B: ${editableRegDetails.breadth}, D: ${editableRegDetails.depth}`;
+                } else {
+                    updatedRegData.fishingGearDetails = `Type: ${editableRegDetails.gearType}, Specs: ${editableRegDetails.specifications}`;
+                }
+                
+                await updateDoc(regRef, updatedRegData);
             }
 
             const updatedData: Partial<Inspection> = {
@@ -694,13 +725,47 @@ function AdminInspectionsPageContent() {
                                 <CollapsibleContent className="space-y-4 pt-4">
                                     {allRegistrations.find(r => r.id === selectedInspectionToConduct.registrationId)?.type === 'Vessel' ? (
                                         <>
-                                            <div className="space-y-2">
-                                                <Label htmlFor="vesselName">Vessel Name</Label>
-                                                <Input name="vesselName" value={editableRegDetails.vesselName || ''} onChange={handleRegDetailChange} />
+                                            <div className="grid md:grid-cols-2 gap-4">
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="vesselName">Vessel Name</Label>
+                                                    <Input name="vesselName" value={editableRegDetails.vesselName || ''} onChange={handleRegDetailChange} />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="vesselType">Vessel Type</Label>
+                                                    <Input name="vesselType" value={editableRegDetails.vesselType || ''} onChange={handleRegDetailChange} />
+                                                </div>
                                             </div>
-                                            <div className="space-y-2">
-                                                <Label htmlFor="vesselDetails">Vessel Details (Technical Description)</Label>
-                                                <Textarea name="vesselDetails" value={editableRegDetails.vesselDetails || ''} onChange={handleRegDetailChange} rows={5} />
+                                            <div className="grid md:grid-cols-3 gap-4">
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="horsePower">Horse Power</Label>
+                                                    <Input name="horsePower" value={editableRegDetails.horsePower || ''} onChange={handleRegDetailChange} />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="engineMake">Engine Make</Label>
+                                                    <Input name="engineMake" value={editableRegDetails.engineMake || ''} onChange={handleRegDetailChange} />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="engineSerialNumber">Engine S/N</Label>
+                                                    <Input name="engineSerialNumber" value={editableRegDetails.engineSerialNumber || ''} onChange={handleRegDetailChange} />
+                                                </div>
+                                            </div>
+                                             <div className="grid md:grid-cols-4 gap-4">
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="grossTonnage">Gross Tonnage</Label>
+                                                    <Input name="grossTonnage" value={editableRegDetails.grossTonnage || ''} onChange={handleRegDetailChange} />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="length">Length</Label>
+                                                    <Input name="length" value={editableRegDetails.length || ''} onChange={handleRegDetailChange} />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="breadth">Breadth</Label>
+                                                    <Input name="breadth" value={editableRegDetails.breadth || ''} onChange={handleRegDetailChange} />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="depth">Depth</Label>
+                                                    <Input name="depth" value={editableRegDetails.depth || ''} onChange={handleRegDetailChange} />
+                                                </div>
                                             </div>
                                         </>
                                     ) : (
@@ -710,8 +775,8 @@ function AdminInspectionsPageContent() {
                                                 <Input name="gearType" value={editableRegDetails.gearType || ''} onChange={handleRegDetailChange} />
                                             </div>
                                             <div className="space-y-2">
-                                                <Label htmlFor="fishingGearDetails">Fishing Gear Details (Specifications)</Label>
-                                                <Textarea name="fishingGearDetails" value={editableRegDetails.fishingGearDetails || ''} onChange={handleRegDetailChange} rows={5} />
+                                                <Label htmlFor="specifications">Specifications</Label>
+                                                <Textarea name="specifications" value={editableRegDetails.specifications || ''} onChange={handleRegDetailChange} rows={3} />
                                             </div>
                                         </>
                                     )}
@@ -1038,6 +1103,3 @@ export default function AdminInspectionsPage() {
         </Suspense>
     );
 }
-
-
-
