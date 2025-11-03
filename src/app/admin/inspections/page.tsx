@@ -323,7 +323,7 @@ function AdminInspectionsPageContent() {
         if (inspection) {
             setSelectedInspectionToConduct(inspection);
             setInspectorName(inspection.inspector === "Not Assigned" ? "" : inspection.inspector);
-            setChecklist(inspection.checklist || { noIllegalMods: false });
+            setChecklist(inspection.checklist || { vesselColor: false, maritimeClearance: false, coastGuardClearance: false, gearRegulations: false, noIllegalMods: false });
             setInspectorNotes(inspection.inspectorNotes || "");
             setPhotos([]);
             setSubmittedFeeSummary(inspection.feeSummary || null);
@@ -408,10 +408,18 @@ function AdminInspectionsPageContent() {
         const regRef = doc(db, registration.id.startsWith('REN-') ? 'licenseRenewals' : 'registrations', registration.id);
 
         let updatedRegData: Partial<Registration> = { ...editableRegDetails };
+        
+        // Sanitize data to prevent saving 'undefined'
+        for (const key in updatedRegData) {
+            if (updatedRegData[key as keyof typeof updatedRegData] === undefined) {
+                delete updatedRegData[key as keyof typeof updatedRegData];
+            }
+        }
+        
         if (registration.type === 'Vessel') {
-            updatedRegData.vesselDetails = `Name: ${editableRegDetails.vesselName}, Type: ${editableRegDetails.vesselType}, HP: ${editableRegDetails.horsePower}, Make: ${editableRegDetails.engineMake}, S/N: ${editableRegDetails.engineSerialNumber}, GT: ${editableRegDetails.grossTonnage}, L: ${editableRegDetails.length}, B: ${editableRegDetails.breadth}, D: ${editableRegDetails.depth}, Place Built: ${editableRegDetails.placeBuilt}, Material: ${editableRegDetails.materialUsed}, Home Port: ${editableRegDetails.homePort}, MFVR NO: ${editableRegDetails.mfvrNo}, SSENS NO: ${editableRegDetails.ssensNo}, MG Clearance NO: ${editableRegDetails.mgClearanceNo}`;
+            updatedRegData.vesselDetails = `Name: ${editableRegDetails.vesselName || ''}, Type: ${editableRegDetails.vesselType || ''}, HP: ${editableRegDetails.horsePower || ''}, Make: ${editableRegDetails.engineMake || ''}, S/N: ${editableRegDetails.engineSerialNumber || ''}, GT: ${editableRegDetails.grossTonnage || ''}, L: ${editableRegDetails.length || ''}, B: ${editableRegDetails.breadth || ''}, D: ${editableRegDetails.depth || ''}, Place Built: ${editableRegDetails.placeBuilt || ''}, Material: ${editableRegDetails.materialUsed || ''}, Home Port: ${editableRegDetails.homePort || ''}, MFVR NO: ${editableRegDetails.mfvrNo || ''}, SSENS NO: ${editableRegDetails.ssensNo || ''}, MG Clearance NO: ${editableRegDetails.mgClearanceNo || ''}`;
         } else {
-            updatedRegData.fishingGearDetails = `Type: ${editableRegDetails.gearType}, Specs: ${editableRegDetails.specifications}`;
+            updatedRegData.fishingGearDetails = `Type: ${editableRegDetails.gearType || ''}, Specs: ${editableRegDetails.specifications || ''}`;
         }
         
         try {
@@ -493,7 +501,7 @@ function AdminInspectionsPageContent() {
             setInspectorNotes("");
             setPhotos([]);
             setSubmittedFeeSummary(null);
-            setChecklist({ noIllegalMods: false });
+            setChecklist({ vesselColor: false, maritimeClearance: false, coastGuardClearance: false, gearRegulations: false, noIllegalMods: false });
             setEditableRegDetails({});
 
         } catch (error) {
@@ -605,7 +613,9 @@ function AdminInspectionsPageContent() {
     
     const allFeeItems = Object.values(feeCategories).flat();
     const selectedFeeItems = allFeeItems.filter(item => selectedFees[item.item]);
-    const isChecklistComplete = Object.values(checklist).every(item => item === true);
+    const isChecklistComplete = currentRegistration?.type === 'Vessel' 
+        ? vesselChecklistItems.every(item => checklist[item.id as keyof Checklist])
+        : gearChecklistItems.every(item => checklist[item.id as keyof Checklist]);
 
   return (
     <Dialog>
@@ -802,7 +812,7 @@ function AdminInspectionsPageContent() {
                                             <div className="grid md:grid-cols-4 gap-4">
                                                 <div className="space-y-2">
                                                     <Label htmlFor="grossTonnage">Gross Tonnage</Label>
-                                                    <Input name="grossTonnage" value={editableRegDetails.grossTonnage || ''} onChange={handleRegDetailChange} readOnly />
+                                                    <Input name="grossTonnage" value={editableRegDetails.grossTonnage || ''} readOnly />
                                                 </div>
                                                 <div className="space-y-2">
                                                     <Label htmlFor="length">Length</Label>
