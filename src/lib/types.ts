@@ -1,5 +1,4 @@
 
-
 export type Checklist = {
     vesselColor?: boolean;
     maritimeClearance?: boolean;
@@ -65,7 +64,7 @@ export type Registration = {
   type: 'Vessel' | 'Gear';
   registrationDate: string;
   expiryDate: string;
-  status: 'Approved' | 'Pending' | 'Rejected' | 'Expired';
+  status: 'Approved' | 'Pending' | 'Rejected' | 'Expired' | 'Paid' | 'Licensed';
   vesselDetails: string;
   fishingGearDetails: string;
   fishermanProfile: string;
