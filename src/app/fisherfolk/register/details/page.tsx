@@ -326,15 +326,18 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack, onReg
     
     const collectionName = isCaravan ? "caravan" : "registrations";
     const registrationId = values.registrationType === 'vessel' ? values.vesselId! : values.gearId!;
-    const photoUrls: { name: string, url: string }[] = [];
+    const photoUrls: string[] = [];
 
     try {
         for (const photo of photos) {
             const compressedPhoto = await compressImage(photo);
-            const photoRef = ref(storage, `registrations/${registrationId}/${compressedPhoto.name}`);
+            const storagePath = isCaravan 
+                ? `caravan_receipts/${registrationId}/${compressedPhoto.name}`
+                : `registrations/${registrationId}/${compressedPhoto.name}`;
+            const photoRef = ref(storage, storagePath);
             await uploadBytes(photoRef, compressedPhoto);
             const url = await getDownloadURL(photoRef);
-            photoUrls.push({ name: compressedPhoto.name, url: url });
+            photoUrls.push(url);
         }
 
         const newRegistration: Registration = {
@@ -356,7 +359,7 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack, onReg
             history: [{ action: 'Submitted', date: new Date().toISOString().split('T')[0], actor: values.ownerName }],
             boatrVerified: !!values.fishrNo,
             fishrVerified: !!values.fishrNo,
-            photos: photoUrls.map(p => p.url),
+            photos: photoUrls,
             vesselType: values.vesselType,
             horsePower: values.horsePower,
             engineMake: values.engineMake,
