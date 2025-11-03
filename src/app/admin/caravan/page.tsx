@@ -194,7 +194,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
     }, [initialRegistration, initialStepFromProp]);
     
     useEffect(() => {
-        if (registration && (registration !== initialRegistration)) {
+        if (registration && registration.id !== initialRegistration?.id) {
              setEditableRegDetails(registration);
         }
     }, [registration, initialRegistration]);
@@ -323,7 +323,8 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
                 const compressedPhoto = await compressImage(photo);
                 const photoRef = ref(storage, `inspections/${registration.id}/${compressedPhoto.name}`);
                 await uploadBytes(photoRef, compressedPhoto);
-                return getDownloadURL(photoRef);
+                const url = await getDownloadURL(photoRef);
+                return { name: compressedPhoto.name, url };
             });
             const uploadedPhotos = await Promise.all(photoUploads);
 
