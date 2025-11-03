@@ -186,6 +186,12 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
     }, [initialRegistration, initialStepFromProp]);
     
     useEffect(() => {
+        if (registration && !initialRegistration) {
+             setEditableRegDetails(registration);
+        }
+    }, [registration, initialRegistration]);
+
+    useEffect(() => {
         if (currentStep === 'license' && registration && !issuedLicense) {
             handleIssueLicense();
         }
@@ -376,13 +382,13 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
                 receiptUrl: receiptUrl || undefined,
             };
             
-            const updates: Partial<Registration> = {
+            const updates: Partial<Registration> & { paymentDetails?: any } = {
                 status: 'Paid',
                 history: [...registration.history, { action: 'Payment Verified', date: new Date().toISOString(), actor: userData.displayName }],
             };
             
             if (paymentDetails.orNumber || paymentDetails.receiptUrl) {
-                updates.paymentDetails = paymentDetails as any;
+                updates.paymentDetails = paymentDetails;
             }
 
             await updateDoc(doc(db, "caravan", registration.id), updates);
