@@ -60,7 +60,7 @@ const createAuditLog = async (userId: string, userName: string, action: AuditLog
     }
 };
 
-type WorkflowStep = 'register' | 'inspect' | 'pay' | 'license';
+type WorkflowStep = 'register' | 'inspect' | 'pay' | 'license' | 'viewRegistration' | 'viewReceipt';
 
 function getStepFromStatus(status: Registration['status']): WorkflowStep {
     switch(status) {
@@ -71,7 +71,7 @@ function getStepFromStatus(status: Registration['status']): WorkflowStep {
     }
 }
 
-function WorkflowDialog({ registration: initialRegistration, onOpenChange, open }: { registration: Registration | null, onOpenChange: (open: boolean) => void, open: boolean }) {
+function WorkflowDialog({ registration: initialRegistration, onOpenChange, open, initialStep: initialStepFromProp }: { registration: Registration | null, onOpenChange: (open: boolean) => void, open: boolean, initialStep?: WorkflowStep }) {
     const { t } = useTranslation();
     const { user, userData } = useAuth();
     const { toast } = useToast();
@@ -167,8 +167,8 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
 
         setRegistration(initialRegistration);
         if (initialRegistration) {
-            const currentStep = getStepFromStatus(initialRegistration.status);
-            setCurrentStep(currentStep);
+            const step = initialStepFromProp || getStepFromStatus(initialRegistration.status);
+            setCurrentStep(step);
             setEditableRegDetails(initialRegistration);
             fetchInspection(initialRegistration.id);
             if (initialRegistration.status === 'Licensed') {
@@ -183,7 +183,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
             setFeeSummary(null);
             setIssuedLicense(null);
         }
-    }, [initialRegistration]);
+    }, [initialRegistration, initialStepFromProp]);
     
     useEffect(() => {
         if (currentStep === 'license' && registration && !issuedLicense) {
@@ -361,9 +361,8 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
         if (!user || !userData || !registration) return;
         setIsSubmitting(true);
         
-        let receiptUrl: string | undefined = undefined;
-
         try {
+            let receiptUrl: string | null = null;
             if (receiptPhoto) {
                 const compressedPhoto = await compressImage(receiptPhoto);
                 const photoRef = ref(storage, `caravan_receipts/${registration.id}/${compressedPhoto.name}`);
@@ -379,7 +378,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
             
             await updateDoc(doc(db, "caravan", registration.id), {
                 status: 'Paid',
-                paymentDetails,
+                paymentDetails: paymentDetails,
                 history: [...registration.history, { action: 'Payment Verified', date: new Date().toISOString(), actor: userData.displayName }],
             });
             await createAuditLog(user.uid, userData.displayName, 'MAO_PAYMENT_VERIFIED', registration.id, { orNumber });
@@ -710,11 +709,48 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
         );
     };
 
+    const renderViewRegistrationStep = () => (
+        <div className="space-y-4">
+            <h3 className="font-semibold text-lg">Registration Details for {registration?.id}</h3>
+            {registration?.type === 'Vessel' ? (
+                 <>
+                    <p><strong>Vessel Name:</strong> {registration.vesselName}</p>
+                    <p><strong>Vessel Type:</strong> {registration.vesselType}</p>
+                    <p><strong>Horse Power:</strong> {registration.horsePower}</p>
+                    <p><strong>Engine Make:</strong> {registration.engineMake}</p>
+                    {/* ... other read-only fields ... */}
+                </>
+            ) : (
+                <>
+                    <p><strong>Gear Type:</strong> {registration?.gearType}</p>
+                    <p><strong>Specifications:</strong> {registration?.specifications}</p>
+                </>
+            )}
+        </div>
+    );
+     const renderViewReceiptStep = () => (
+        <div className="space-y-4">
+            <h3 className="font-semibold text-lg">E-Receipt for {registration?.id}</h3>
+             {feeSummary ? (
+                <Card>
+                    <CardHeader><CardTitle>Fee Summary</CardTitle></CardHeader>
+                    <CardContent>
+                        {feeSummary.items.map(item => <p key={item.item}>{item.item}: Php {item.fee * item.quantity}</p>)}
+                        <Separator className="my-2"/>
+                        <p className="font-bold">Total: Php {feeSummary.total.toFixed(2)}</p>
+                    </CardContent>
+                </Card>
+            ) : <p>No fee information available.</p>}
+        </div>
+    );
+
     const renderContent = () => {
         switch (currentStep) {
             case 'inspect': return renderInspectionStep();
             case 'pay': return renderPaymentStep();
             case 'license': return renderLicenseStep();
+            case 'viewRegistration': return renderViewRegistrationStep();
+            case 'viewReceipt': return renderViewReceiptStep();
             case 'register':
             default:
                 return regStep === 1 ? 
@@ -754,6 +790,7 @@ export default function AdminCaravanPage() {
   const [issuedLicenses, setIssuedLicenses] = useState<License[]>([]);
   const [selectedRegistration, setSelectedRegistration] = useState<Registration | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [dialogInitialStep, setDialogInitialStep] = useState<WorkflowStep | undefined>();
   
   useEffect(() => {
     const qCaravan = query(collection(db, "caravan"), orderBy("registrationDate", "desc"));
@@ -833,11 +870,13 @@ export default function AdminCaravanPage() {
 
   const handleOpenNewDialog = () => {
     setSelectedRegistration(null);
+    setDialogInitialStep('register');
     setIsDialogOpen(true);
   }
 
-  const handleOpenExistingDialog = (reg: Registration) => {
+  const handleOpenDialog = (reg: Registration, step?: WorkflowStep) => {
     setSelectedRegistration(reg);
+    setDialogInitialStep(step);
     setIsDialogOpen(true);
   }
 
@@ -874,7 +913,7 @@ export default function AdminCaravanPage() {
                     </TableHeader>
                     <TableBody>
                         {registrations.map((reg) => (
-                            <TableRow key={reg.id} className="cursor-pointer" onClick={() => handleOpenExistingDialog(reg)}>
+                            <TableRow key={reg.id}>
                                 <TableCell className="font-medium">{reg.ownerName}</TableCell>
                                 <TableCell>{reg.vesselName !== 'N/A' ? reg.vesselName : reg.gearType}</TableCell>
                                 <TableCell>{reg.type}</TableCell>
@@ -892,16 +931,16 @@ export default function AdminCaravanPage() {
                                                 </Button>
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="end">
-                                                <DropdownMenuItem onSelect={() => handleOpenExistingDialog(reg)}>
+                                                <DropdownMenuItem onSelect={() => handleOpenDialog(reg, 'viewRegistration')}>
                                                     <FileText className="mr-2 h-4 w-4" /> View Registration
                                                 </DropdownMenuItem>
-                                                 <DropdownMenuItem disabled>
+                                                 <DropdownMenuItem onSelect={() => handleOpenDialog(reg, 'viewReceipt')}>
                                                     <Receipt className="mr-2 h-4 w-4" /> View E-Receipt
                                                 </DropdownMenuItem>
-                                                <DropdownMenuItem onSelect={() => handleOpenExistingDialog(reg)}>
+                                                <DropdownMenuItem onSelect={() => handleOpenDialog(reg, 'license')}>
                                                     <Award className="mr-2 h-4 w-4" /> View License
                                                 </DropdownMenuItem>
-                                                 <DropdownMenuItem onSelect={() => handleOpenExistingDialog(reg)}>
+                                                 <DropdownMenuItem onSelect={() => handleOpenDialog(reg, 'license')}>
                                                     <QrCode className="mr-2 h-4 w-4" /> View QR Code
                                                 </DropdownMenuItem>
                                                 <DropdownMenuSeparator />
@@ -929,7 +968,7 @@ export default function AdminCaravanPage() {
                                             </DropdownMenuContent>
                                         </DropdownMenu>
                                     ) : (
-                                        <Button size="sm" variant="outline" onClick={() => handleOpenExistingDialog(reg)}>
+                                        <Button size="sm" variant="outline" onClick={() => handleOpenDialog(reg)}>
                                             Resume
                                         </Button>
                                     )}
@@ -999,6 +1038,7 @@ export default function AdminCaravanPage() {
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
         registration={selectedRegistration}
+        initialStep={dialogInitialStep}
       />
     </div>
   );

@@ -18,15 +18,30 @@ interface ProfilePageProps {
 
 async function getProfileData(registrationId: string) {
     let regSnap;
-    let regRef = doc(db, "registrations", registrationId);
+    let regRef;
+    let isCaravan = false;
+
+    // Check registrations collection
+    regRef = doc(db, "registrations", registrationId);
     regSnap = await getDoc(regRef);
 
+    // If not found, check licenseRenewals collection
     if (!regSnap.exists()) {
-        const renewalRef = doc(db, "licenseRenewals", registrationId);
-        regSnap = await getDoc(renewalRef);
-        if (!regSnap.exists()) {
-            return null;
+        regRef = doc(db, "licenseRenewals", registrationId);
+        regSnap = await getDoc(regRef);
+    }
+    
+    // If not found, check caravan collection
+    if (!regSnap.exists()) {
+        regRef = doc(db, "caravan", registrationId);
+        regSnap = await getDoc(regRef);
+        if (regSnap.exists()) {
+            isCaravan = true;
         }
+    }
+
+    if (!regSnap.exists()) {
+        return null;
     }
 
     const registration = { id: regSnap.id, ...regSnap.data() } as Registration;
@@ -35,7 +50,8 @@ async function getProfileData(registrationId: string) {
     const fisherfolkSnap = await getDoc(fisherfolkRef);
     const fisherfolk = fisherfolkSnap.exists() ? { uid: fisherfolkSnap.id, ...fisherfolkSnap.data() } as Fisherfolk : null;
 
-    const licensesQuery = query(collection(db, "licenses"), where("registrationId", "==", registrationId));
+    const licenseCollection = isCaravan ? "caravan_licenses" : "licenses";
+    const licensesQuery = query(collection(db, licenseCollection), where("registrationId", "==", registrationId));
     const licensesSnap = await getDocs(licensesQuery);
     const license = licensesSnap.empty ? null : { id: licensesSnap.docs[0].id, ...licensesSnap.docs[0].data() } as License;
     
