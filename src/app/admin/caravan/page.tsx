@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { Button } from "@/components/ui/button";
@@ -306,17 +307,22 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
         if (!user || !userData || !registration) return;
         setIsSubmitting(true);
         try {
-            let url: string | null = null;
+            const paymentDetails: any = {
+                orNumber: orNumber,
+                date: new Date().toISOString(),
+                receiptUrl: null,
+            };
+
             if (receiptPhoto) {
                 const compressedPhoto = await compressImage(receiptPhoto);
                 const photoRef = ref(storage, `caravan_receipts/${registration.id}/${compressedPhoto.name}`);
                 await uploadBytes(photoRef, compressedPhoto);
-                url = await getDownloadURL(photoRef);
+                paymentDetails.receiptUrl = await getDownloadURL(photoRef);
             }
             
             await updateDoc(doc(db, "caravan", registration.id), {
                 status: 'Paid',
-                paymentDetails: { orNumber, receiptUrl: url, date: new Date().toISOString() },
+                paymentDetails,
                 history: [...registration.history, { action: 'Payment Verified', date: new Date().toISOString(), actor: userData.displayName }],
             });
             await createAuditLog(user.uid, userData.displayName, 'MAO_PAYMENT_VERIFIED', registration.id, { orNumber });
@@ -324,6 +330,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
             setRegistration(prev => prev ? {...prev, status: 'Paid'} : null);
             setCurrentStep('license');
         } catch (error) {
+             console.error("Payment submission error:", error);
              toast({ variant: 'destructive', title: 'Error', description: "Could not verify payment." });
         } finally {
             setIsSubmitting(false);
@@ -488,7 +495,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
                             <DialogDescription>Select applicable fees to calculate the total amount.</DialogDescription>
                         </DialogHeader>
                         <ScrollArea className="max-h-[60vh]">
-                            <div className="space-y-6 p-1">
+                            <div className="p-1">
                                 {Object.entries({
                                     "VESSELS REGISTRATION FEE": feeCategories.vessels,
                                     "CERTIFICATES": feeCategories.certificates,
@@ -732,3 +739,4 @@ export default function AdminCaravanPage() {
     </div>
   );
 }
+
