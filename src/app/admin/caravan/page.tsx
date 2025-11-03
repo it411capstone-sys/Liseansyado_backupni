@@ -97,6 +97,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
     const [editableRegDetails, setEditableRegDetails] = useState<Partial<Registration>>({});
     
     // Fee Calculation State
+    const [isFeeDialogOpen, setIsFeeDialogOpen] = useState(false);
     const [selectedFees, setSelectedFees] = useState<Record<string, boolean>>({});
     const [feeQuantities, setFeeQuantities] = useState<Record<string, number>>({});
     const [totalFee, setTotalFee] = useState(0);
@@ -226,6 +227,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
         };
         setFeeSummary(summary);
         toast({ title: "Fees Calculated", description: `Total fee is Php ${summary.total.toFixed(2)}`});
+        setIsFeeDialogOpen(false);
     };
 
     const handleChecklistChange = (key: keyof typeof checklist, value: boolean) => {
@@ -362,9 +364,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
 
     const renderInspectionStep = () => {
         const isVessel = registration?.type === 'Vessel';
-        const isChecklistComplete = isVessel
-            ? checklist.vesselColor && checklist.maritimeClearance && checklist.coastGuardClearance && checklist.noIllegalMods
-            : checklist.gearRegulations && checklist.noIllegalMods;
+        const isChecklistComplete = Object.values(checklist).every(Boolean);
 
         return (
         <div className="space-y-4">
@@ -399,30 +399,35 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
                 </CollapsibleTrigger>
                 <CollapsibleContent className="space-y-4 pt-4">
                     {registration?.type === 'Vessel' ? (
-                        <>
-                           {/* Vessel Edit Fields */}
-                           <div className="grid md:grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                    <Label htmlFor="vesselName">Vessel Name</Label>
-                                    <Input name="vesselName" value={editableRegDetails.vesselName || ''} onChange={handleRegDetailChange} />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="vesselType">Vessel Type</Label>
-                                    <Input name="vesselType" value={editableRegDetails.vesselType || ''} onChange={handleRegDetailChange} />
-                                </div>
+                         <>
+                            <div className="grid md:grid-cols-2 gap-4">
+                                <div className="space-y-2"><Label htmlFor="vesselName">Vessel Name</Label><Input name="vesselName" value={editableRegDetails.vesselName || ''} onChange={handleRegDetailChange} /></div>
+                                <div className="space-y-2"><Label htmlFor="vesselType">Vessel Type</Label><Input name="vesselType" value={editableRegDetails.vesselType || ''} onChange={handleRegDetailChange} /></div>
+                            </div>
+                            <div className="grid md:grid-cols-3 gap-4">
+                                <div className="space-y-2"><Label htmlFor="horsePower">Horse Power</Label><Input name="horsePower" value={editableRegDetails.horsePower || ''} onChange={handleRegDetailChange} /></div>
+                                <div className="space-y-2"><Label htmlFor="engineMake">Engine Make</Label><Input name="engineMake" value={editableRegDetails.engineMake || ''} onChange={handleRegDetailChange} /></div>
+                                <div className="space-y-2"><Label htmlFor="engineSerialNumber">Engine S/N</Label><Input name="engineSerialNumber" value={editableRegDetails.engineSerialNumber || ''} onChange={handleRegDetailChange} /></div>
+                            </div>
+                             <div className="grid md:grid-cols-4 gap-4">
+                                <div className="space-y-2"><Label htmlFor="grossTonnage">Gross Tonnage</Label><Input name="grossTonnage" value={editableRegDetails.grossTonnage || ''} readOnly /></div>
+                                <div className="space-y-2"><Label htmlFor="length">Length</Label><Input name="length" value={editableRegDetails.length || ''} onChange={handleRegDetailChange} /></div>
+                                <div className="space-y-2"><Label htmlFor="breadth">Breadth</Label><Input name="breadth" value={editableRegDetails.breadth || ''} onChange={handleRegDetailChange} /></div>
+                                <div className="space-y-2"><Label htmlFor="depth">Depth</Label><Input name="depth" value={editableRegDetails.depth || ''} onChange={handleRegDetailChange} /></div>
+                            </div>
+                             <div className="grid md:grid-cols-2 gap-4">
+                                <div className="space-y-2"><Label htmlFor="placeBuilt">Place Built</Label><Input name="placeBuilt" value={editableRegDetails.placeBuilt || ''} onChange={handleRegDetailChange} /></div>
+                                <div className="space-y-2"><Label htmlFor="materialUsed">Material Used</Label><Input name="materialUsed" value={editableRegDetails.materialUsed || ''} onChange={handleRegDetailChange} /></div>
+                                <div className="space-y-2"><Label htmlFor="homePort">Home Port</Label><Input name="homePort" value={editableRegDetails.homePort || ''} onChange={handleRegDetailChange} /></div>
+                                <div className="space-y-2"><Label htmlFor="mfvrNo">MFVR NO.</Label><Input name="mfvrNo" value={editableRegDetails.mfvrNo || ''} onChange={handleRegDetailChange} /></div>
+                                <div className="space-y-2"><Label htmlFor="ssensNo">SSENS NO.</Label><Input name="ssensNo" value={editableRegDetails.ssensNo || ''} onChange={handleRegDetailChange} /></div>
+                                <div className="space-y-2"><Label htmlFor="mgClearanceNo">MG Clearance NO.</Label><Input name="mgClearanceNo" value={editableRegDetails.mgClearanceNo || ''} onChange={handleRegDetailChange} /></div>
                             </div>
                         </>
                     ) : (
                          <>
-                            {/* Gear Edit Fields */}
-                            <div className="space-y-2">
-                                <Label htmlFor="gearType">Gear Type</Label>
-                                <Input name="gearType" value={editableRegDetails.gearType || ''} onChange={handleRegDetailChange} />
-                            </div>
-                            <div className="spacey-y-2">
-                                <Label htmlFor="specifications">Specifications</Label>
-                                <Textarea name="specifications" value={editableRegDetails.specifications || ''} onChange={handleRegDetailChange} />
-                            </div>
+                            <div className="space-y-2"><Label htmlFor="gearType">Gear Type</Label><Input name="gearType" value={editableRegDetails.gearType || ''} onChange={handleRegDetailChange} /></div>
+                            <div className="space-y-2"><Label htmlFor="specifications">Specifications</Label><Textarea name="specifications" value={editableRegDetails.specifications || ''} onChange={handleRegDetailChange} /></div>
                         </>
                     )}
                     <Button size="sm" className="w-full" onClick={handleSaveRegistrationDetails}>
@@ -473,12 +478,16 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
             </div>
 
             {isChecklistComplete && (
-                <Collapsible>
-                    <CollapsibleTrigger asChild>
+                 <Dialog open={isFeeDialogOpen} onOpenChange={setIsFeeDialogOpen}>
+                    <DialogTrigger asChild>
                         <Button variant="secondary" className="w-full"><Receipt className="mr-2 h-4 w-4" /> Fees Guideline</Button>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent className="p-4 space-y-4">
-                         <ScrollArea className="max-h-[300px]">
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-2xl">
+                        <DialogHeader>
+                            <DialogTitle>Fees Guideline</DialogTitle>
+                            <DialogDescription>Select applicable fees to calculate the total amount.</DialogDescription>
+                        </DialogHeader>
+                        <ScrollArea className="max-h-[60vh]">
                             <div className="space-y-6 p-1">
                                 {Object.entries({
                                     "VESSELS REGISTRATION FEE": feeCategories.vessels,
@@ -507,8 +516,8 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
                             <div className="font-bold text-lg"><span>TOTAL: </span><span>Php {totalFee.toFixed(2)}</span></div>
                             <Button onClick={handleSubmitFees}>Submit Fees</Button>
                         </div>
-                    </CollapsibleContent>
-                </Collapsible>
+                    </DialogContent>
+                 </Dialog>
             )}
 
             {feeSummary && (
