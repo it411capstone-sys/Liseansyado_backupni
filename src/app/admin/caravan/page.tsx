@@ -193,14 +193,14 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
         }
     }, [initialRegistration, initialStepFromProp]);
     
-    useEffect(() => {
-        if (registration && registration.id !== initialRegistration?.id) {
-             setEditableRegDetails(registration);
+     useEffect(() => {
+        if (registration && registration !== initialRegistration) {
+            setEditableRegDetails(registration);
         }
     }, [registration, initialRegistration]);
 
     useEffect(() => {
-        if (currentStep === 'license' && registration && !issuedLicense) {
+        if (currentStep === 'license' && registration && !issuedLicense && registration.status !== 'Licensed') {
             handleIssueLicense();
         }
     }, [currentStep, registration, issuedLicense]);
@@ -396,7 +396,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
                 history: [...registration.history, { action: 'Payment Verified', date: new Date().toISOString(), actor: userData.displayName }],
             };
             
-            if (paymentDetails.orNumber || paymentDetails.receiptUrl) {
+            if (orNumber || receiptUrl) {
                 updates.paymentDetails = paymentDetails;
             }
 
@@ -1115,3 +1115,5 @@ export default function AdminCaravanPage() {
     </div>
   );
 }
+
+    
