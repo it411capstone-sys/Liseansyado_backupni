@@ -335,14 +335,17 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
         const newStatus: Registration['status'] = isCompliant ? 'Approved' : 'Rejected';
 
         try {
-            const photoUploads = photos.map(async (photo) => {
-                const compressedPhoto = await compressImage(photo);
-                const photoRef = ref(storage, `caravan_receipts/${registration.id}/${compressedPhoto.name}`);
-                await uploadBytes(photoRef, compressedPhoto);
-                const url = await getDownloadURL(photoRef);
-                return { name: compressedPhoto.name, url };
-            });
-            const uploadedPhotos = await Promise.all(photoUploads);
+            let uploadedPhotos: { name: string, url: string }[] = [];
+            if (photos.length > 0) {
+                const photoUploads = photos.map(async (photo) => {
+                    const compressedPhoto = await compressImage(photo);
+                    const photoRef = ref(storage, `caravan_receipts/${registration.id}/${compressedPhoto.name}`);
+                    await uploadBytes(photoRef, compressedPhoto);
+                    const url = await getDownloadURL(photoRef);
+                    return { name: compressedPhoto.name, url };
+                });
+                uploadedPhotos = await Promise.all(photoUploads);
+            }
 
             let inspectionId = inspection?.id;
             const inspectionData: Omit<Inspection, 'id'> = {
@@ -871,7 +874,6 @@ export default function AdminCaravanPage() {
   const { user, userData } = useAuth();
   const { toast } = useToast();
   const [registrations, setRegistrations] = useState<Registration[]>([]);
-  const [issuedLicenses, setIssuedLicenses] = useState<License[]>([]);
   const [selectedRegistration, setSelectedRegistration] = useState<Registration | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [dialogInitialStep, setDialogInitialStep] = useState<WorkflowStep | undefined>();
@@ -886,18 +888,8 @@ export default function AdminCaravanPage() {
         setRegistrations(caravanData);
     });
 
-    const qLicenses = query(collection(db, "caravan_licenses"), orderBy("issueDate", "desc"));
-    const unsubLicenses = onSnapshot(qLicenses, (snapshot) => {
-        const licenseData: License[] = [];
-        snapshot.forEach(doc => {
-            licenseData.push({ id: doc.id, ...doc.data() } as License);
-        });
-        setIssuedLicenses(licenseData);
-    });
-
     return () => {
         unsubCaravan();
-        unsubLicenses();
     };
   }, []);
   
@@ -941,16 +933,6 @@ export default function AdminCaravanPage() {
             default: return 'outline';
         }
     };
-
-    const getLicenseStatusBadgeVariant = (status: License['status']) => {
-        switch (status) {
-            case 'Active': return 'default';
-            case 'Expired': return 'destructive';
-            case 'Revoked': return 'destructive';
-            default: return 'outline';
-        }
-    };
-
 
   const handleOpenNewDialog = () => {
     setSelectedRegistration(null);
@@ -1081,6 +1063,3 @@ export default function AdminCaravanPage() {
     </div>
   );
 }
-
-    
-
