@@ -63,21 +63,7 @@ const formSchema = z.object({
   address: z.string().optional(),
   outsiderAddress: z.string().optional(),
   isOutsider: z.boolean().default(false).optional(),
-}).superRefine((data, ctx) => {
-    if (data.isOutsider && !data.outsiderAddress) {
-        ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: "Address is required for outsiders.",
-            path: ["outsiderAddress"],
-        });
-    }
-    if (!data.isOutsider && !data.address) {
-        ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: "Please select a barangay.",
-            path: ["address"],
-        });
-    }
+  avatarFile: z.any().optional(),
 });
 
 interface RegistrationFormProps {
@@ -91,6 +77,9 @@ export function RegistrationForm({ onNext }: RegistrationFormProps) {
     const [isOutsider, setIsOutsider] = useState<boolean>(false);
     const pathname = usePathname();
     const isCaravan = pathname.includes('/admin/caravan');
+    const [profilePic, setProfilePic] = useState<File | null>(null);
+    const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -107,6 +96,15 @@ export function RegistrationForm({ onNext }: RegistrationFormProps) {
       date: "",
     },
   });
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      setProfilePic(file);
+      form.setValue('avatarFile', file);
+      setPreviewUrl(URL.createObjectURL(file));
+    }
+  };
 
   useEffect(() => {
     const setControlAndDate = async () => {
@@ -227,6 +225,17 @@ export function RegistrationForm({ onNext }: RegistrationFormProps) {
                 <CardTitle>{t("Owner Information")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
+                 <div className="space-y-2 flex flex-col items-center">
+                    <Avatar className="h-24 w-24">
+                        <AvatarImage src={previewUrl || userData?.avatarUrl} alt={form.watch('ownerName') || 'User'} />
+                        <AvatarFallback>{form.watch('ownerName')?.charAt(0) || 'U'}</AvatarFallback>
+                    </Avatar>
+                    <input type="file" ref={fileInputRef} onChange={handleFileChange} className="hidden" accept="image/*" />
+                    <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
+                        <Upload className="mr-2 h-4 w-4"/>
+                        {t("Upload Photo")}
+                    </Button>
+                </div>
                 <FormField
                 control={form.control}
                 name="ownerName"

@@ -152,6 +152,7 @@ export type Registration = {
   mfvrNo?: string;
   ssensNo?: string;
   mgClearanceNo?: string;
+  avatarUrl?: string;
 };
 
 export type Feedback = {
@@ -320,5 +321,3 @@ export type AuditLog = {
     };
     details?: Record<string, any>; // For extra context, e.g., { fromStatus: 'Pending', toStatus: 'Approved' }
 };
-
-    

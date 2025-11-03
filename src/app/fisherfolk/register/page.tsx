@@ -17,6 +17,7 @@ const ownerInfoSchema = z.object({
   address: z.string().optional(),
   outsiderAddress: z.string().optional(),
   isOutsider: z.boolean().default(false).optional(),
+  avatarFile: z.any().optional(),
 });
 
 type OwnerInfoValues = z.infer<typeof ownerInfoSchema>;

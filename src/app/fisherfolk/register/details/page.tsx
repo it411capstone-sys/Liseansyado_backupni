@@ -60,6 +60,7 @@ const formSchema = z.object({
   contact: z.string(),
   address: z.string(),
   fishrNo: z.string().optional(),
+  avatarFile: z.any().optional(),
 }).superRefine((data, ctx) => {
     if (data.registrationType === 'vessel') {
         if (!data.vesselName) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Vessel name is required.", path: ["vesselName"] });
@@ -169,6 +170,7 @@ interface FisherfolkRegisterDetailsPageProps {
     contact: string;
     address: string;
     fishrNo?: string | null;
+    avatarFile?: File | null;
   };
   onBack: () => void;
   onRegistrationComplete?: (registration: Registration) => void;
@@ -208,6 +210,7 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack, onReg
       contact: ownerInfo.contact,
       address: ownerInfo.address,
       fishrNo: ownerInfo.fishrNo || "",
+      avatarFile: ownerInfo.avatarFile,
       vesselId: "",
       vesselName: "",
       vesselType: "",
@@ -327,8 +330,17 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack, onReg
     const collectionName = isCaravan ? "caravan" : "registrations";
     const registrationId = values.registrationType === 'vessel' ? values.vesselId! : values.gearId!;
     const photoUrls: string[] = [];
+    let avatarUrl: string | undefined = undefined;
 
     try {
+        if (values.avatarFile) {
+          const compressedAvatar = await compressImage(values.avatarFile);
+          const avatarStoragePath = `caravan_receipts/${registrationId}/avatar.jpg`;
+          const avatarRef = ref(storage, avatarStoragePath);
+          await uploadBytes(avatarRef, compressedAvatar);
+          avatarUrl = await getDownloadURL(avatarRef);
+        }
+
         for (const photo of photos) {
             const compressedPhoto = await compressImage(photo);
             const storagePath = isCaravan 
@@ -375,6 +387,7 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack, onReg
             ssensNo: values.ssensNo,
             mgClearanceNo: values.mgClearanceNo,
             specifications: values.specifications,
+            avatarUrl,
         };
         
         await setDoc(doc(db, collectionName, registrationId), newRegistration);
