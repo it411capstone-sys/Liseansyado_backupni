@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { type Checklist, type Inspection, type FeeSummary, Payment, Registration, AuditLogAction } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
-import { MoreHorizontal, Upload, X, QrCode, Bell, Receipt, ArrowLeft, ListFilter, ArrowUpDown, User, Edit } from "lucide-react";
+import { MoreHorizontal, Upload, X, QrCode, Bell, Receipt, ArrowLeft, ListFilter, ArrowUpDown, User, Edit, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu";
 import { useTranslation } from "@/contexts/language-context";
@@ -396,6 +396,36 @@ function AdminInspectionsPageContent() {
         setEditableRegDetails(prev => ({ ...prev, [name]: value }));
     };
 
+    const handleSaveRegistrationDetails = async () => {
+        if (!selectedInspectionToConduct) return;
+        
+        const registration = allRegistrations.find(r => r.id === selectedInspectionToConduct.registrationId);
+        if (!registration) {
+            toast({ variant: "destructive", title: "Error", description: `Could not find registration for ID ${selectedInspectionToConduct.registrationId}` });
+            return;
+        }
+
+        const regRef = doc(db, registration.id.startsWith('REN-') ? 'licenseRenewals' : 'registrations', registration.id);
+
+        let updatedRegData: Partial<Registration> = { ...editableRegDetails };
+        if (registration.type === 'Vessel') {
+            updatedRegData.vesselDetails = `Name: ${editableRegDetails.vesselName}, Type: ${editableRegDetails.vesselType}, HP: ${editableRegDetails.horsePower}, Make: ${editableRegDetails.engineMake}, S/N: ${editableRegDetails.engineSerialNumber}, GT: ${editableRegDetails.grossTonnage}, L: ${editableRegDetails.length}, B: ${editableRegDetails.breadth}, D: ${editableRegDetails.depth}`;
+        } else {
+            updatedRegData.fishingGearDetails = `Type: ${editableRegDetails.gearType}, Specs: ${editableRegDetails.specifications}`;
+        }
+        
+        try {
+            await updateDoc(regRef, updatedRegData);
+            toast({
+                title: "Registration Details Saved",
+                description: `Changes for ${registration.id} have been saved.`,
+            });
+        } catch (error) {
+            console.error("Error saving registration details: ", error);
+            toast({ variant: "destructive", title: "Error", description: "Could not save registration details." });
+        }
+    };
+
     const handleSubmitInspection = async () => {
         if (!selectedInspectionToConduct || !user || !userData) {
             toast({
@@ -429,19 +459,7 @@ function AdminInspectionsPageContent() {
         try {
             const uploadedPhotos = await Promise.all(photoUploads);
             
-            const registration = allRegistrations.find(r => r.id === selectedInspectionToConduct.registrationId);
-            if (registration) {
-                const regRef = doc(db, registration.id.startsWith('REN-') ? 'licenseRenewals' : 'registrations', registration.id);
-
-                let updatedRegData: Partial<Registration> = { ...editableRegDetails };
-                if (registration.type === 'Vessel') {
-                    updatedRegData.vesselDetails = `Name: ${editableRegDetails.vesselName}, Type: ${editableRegDetails.vesselType}, HP: ${editableRegDetails.horsePower}, Make: ${editableRegDetails.engineMake}, S/N: ${editableRegDetails.engineSerialNumber}, GT: ${editableRegDetails.grossTonnage}, L: ${editableRegDetails.length}, B: ${editableRegDetails.breadth}, D: ${editableRegDetails.depth}`;
-                } else {
-                    updatedRegData.fishingGearDetails = `Type: ${editableRegDetails.gearType}, Specs: ${editableRegDetails.specifications}`;
-                }
-                
-                await updateDoc(regRef, updatedRegData);
-            }
+            await handleSaveRegistrationDetails(); // Save any pending registration detail changes
 
             const updatedData: Partial<Inspection> = {
                 inspector: inspectorName,
@@ -811,6 +829,10 @@ function AdminInspectionsPageContent() {
                                             </div>
                                         </>
                                     )}
+                                    <Button size="sm" className="w-full" onClick={handleSaveRegistrationDetails}>
+                                        <Save className="mr-2 h-4 w-4"/>
+                                        Save Details
+                                    </Button>
                                 </CollapsibleContent>
                             </Collapsible>
 
