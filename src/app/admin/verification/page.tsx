@@ -121,7 +121,8 @@ export default function AdminVerificationPage() {
     const handleFinalizeDecision = async () => {
         if (!selectedSubmission || !user || !userData) return;
 
-        const allApproved = Object.values(pendingStatuses).every(status => status === 'Approved');
+        const allRequiredDocsApproved = ['fishRStatus', 'barangayCertStatus', 'cedulaStatus'].every(key => pendingStatuses[key as keyof typeof pendingStatuses] === 'Approved');
+
         const anyRejected = Object.values(pendingStatuses).some(status => status === 'Rejected');
 
         const fisherfolkDocRef = doc(db, "fisherfolk", selectedSubmission.fisherfolkId);
@@ -133,7 +134,7 @@ export default function AdminVerificationPage() {
         let type: 'Success' | 'Alert' = 'Success';
         
         try {
-            if (allApproved) {
+            if (allRequiredDocsApproved) {
                 await updateDoc(fisherfolkDocRef, { isVerified: true });
                 await updateDoc(submissionRef, { ...pendingStatuses, overallStatus: 'Approved' });
                 await createAuditLog(user.uid, userData.displayName, 'ADMIN_VERIFICATION_FINALIZED_APPROVED', selectedSubmission.id);
@@ -205,14 +206,14 @@ export default function AdminVerificationPage() {
         }
     };
 
-    const VerificationItem = ({ title, status, onApprove, onReject, onReset, idValue, docUrl, onDocView }: { title: string, status: VerificationStatus, onApprove: () => void, onReject: () => void, onReset: () => void, idValue?: string, docUrl?: string, onDocView?: (url: string) => void }) => (
+    const VerificationItem = ({ title, status, onApprove, onReject, onReset, idValue, docUrl, onDocView, optional = false }: { title: string, status: VerificationStatus, onApprove: () => void, onReject: () => void, onReset: () => void, idValue?: string, docUrl?: string, onDocView?: (url: string) => void, optional?: boolean }) => (
         <Card className={cn(
             "p-3 space-y-2", 
             status === 'Approved' ? 'border-green-500 bg-green-500/5' : 
             status === 'Rejected' ? 'border-red-500 bg-red-500/5' : ''
         )}>
             <div className="flex justify-between items-center">
-                <p className="text-sm font-medium text-muted-foreground">{t(title)}</p>
+                <p className="text-sm font-medium text-muted-foreground">{t(title)} {optional && <span className="text-xs">(Optional)</span>}</p>
                 {status === 'Pending' ? (
                      <div className="flex items-center gap-2">
                          <Badge variant={getStatusBadgeVariant(status)}>{t(status)}</Badge>
@@ -304,14 +305,17 @@ export default function AdminVerificationPage() {
                     onReject={() => handleStatusChange('fishR', 'Rejected')}
                     onReset={() => handleStatusChange('fishR', 'Pending')}
                 />
-                 <VerificationItem 
-                    title="BoatR ID Verification"
-                    idValue={selectedSubmission.boatRId}
-                    status={pendingStatuses.boatRStatus || 'Pending'}
-                    onApprove={() => handleStatusChange('boatR', 'Approved')}
-                    onReject={() => handleStatusChange('boatR', 'Rejected')}
-                    onReset={() => handleStatusChange('boatR', 'Pending')}
-                />
+                 {selectedSubmission.boatRId !== "N/A" && (
+                     <VerificationItem
+                        title="BoatR ID Verification"
+                        idValue={selectedSubmission.boatRId}
+                        status={pendingStatuses.boatRStatus || 'Pending'}
+                        onApprove={() => handleStatusChange('boatR', 'Approved')}
+                        onReject={() => handleStatusChange('boatR', 'Rejected')}
+                        onReset={() => handleStatusChange('boatR', 'Pending')}
+                        optional
+                    />
+                 )}
                  <VerificationItem 
                     title="Barangay Certificate"
                     docUrl={selectedSubmission.barangayCertUrl}

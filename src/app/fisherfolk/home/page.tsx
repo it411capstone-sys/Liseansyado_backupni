@@ -23,7 +23,7 @@ import { Badge } from "@/components/ui/badge";
 interface VerificationCardProps {
     triggerButton: React.ReactNode;
     userVerification: VerificationSubmission | null | undefined;
-    onSubmit: (data: { fishRId: string; boatRId: string; barangayCert: File; cedula: File }) => void;
+    onSubmit: (data: { fishRId: string; barangayCert: File; cedula: File }) => void;
     isSubmitting: boolean;
 }
 
@@ -49,7 +49,6 @@ const VerificationCard = ({ triggerButton, userVerification, onSubmit, isSubmitt
     const { t } = useTranslation();
     const { user, userData } = useAuth();
     const [fishRId, setFishRId] = useState("");
-    const [boatRId, setBoatRId] = useState("");
     const [barangayCert, setBarangayCert] = useState<File | null>(null);
     const [cedula, setCedula] = useState<File | null>(null);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -60,7 +59,6 @@ const VerificationCard = ({ triggerButton, userVerification, onSubmit, isSubmitt
 
     const resetForm = () => {
         setFishRId(userVerification?.fishRId || "");
-        setBoatRId(userVerification?.boatRId || "");
         setBarangayCert(null);
         setCedula(null);
     }
@@ -73,15 +71,15 @@ const VerificationCard = ({ triggerButton, userVerification, onSubmit, isSubmitt
     }
     
     const localHandleSubmit = () => {
-        if (!fishRId || !boatRId || !barangayCert || !cedula) {
+        if (!fishRId || !barangayCert || !cedula) {
              toast({
                 variant: "destructive",
                 title: "Incomplete Submission",
-                description: "Please fill in all ID numbers and upload both required documents.",
+                description: "Please fill in your FishR ID and upload both required documents.",
             });
             return;
         }
-        onSubmit({ fishRId, boatRId, barangayCert, cedula });
+        onSubmit({ fishRId, barangayCert, cedula });
         handleOpenChange(false);
     };
 
@@ -100,10 +98,6 @@ const VerificationCard = ({ triggerButton, userVerification, onSubmit, isSubmitt
                     <div className="space-y-2">
                         <Label htmlFor="fishr-id">{t("FishR ID Number")}</Label>
                         <Input id="fishr-id" placeholder="Enter your FishR ID" value={fishRId} onChange={e => setFishRId(e.target.value)} />
-                    </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="boatr-id">{t("BoatR ID Number")}</Label>
-                        <Input id="boatr-id" placeholder="Enter your BoatR ID" value={boatRId} onChange={e => setBoatRId(e.target.value)}/>
                     </div>
                     
                     <Card>
@@ -196,7 +190,7 @@ export default function FisherfolkHomePage() {
         }
     }, [user]);
     
-    const handleVerificationSubmit = async (data: { fishRId: string; boatRId: string; barangayCert: File; cedula: File }) => {
+    const handleVerificationSubmit = async (data: { fishRId: string; barangayCert: File; cedula: File }) => {
         if (!user || !userData) {
             toast({ variant: "destructive", title: "Not logged in", description: "You must be logged in to submit verification." });
             return;
@@ -225,21 +219,25 @@ export default function FisherfolkHomePage() {
                 uploadFile(data.cedula, cedulaPath)
             ]);
 
-            const submissionData = {
+            const submissionData: Partial<VerificationSubmission> = {
                 id: submissionId,
                 fisherfolkId: user.uid,
                 dateSubmitted: new Date().toISOString().split('T')[0],
                 fishRId: data.fishRId,
-                boatRId: data.boatRId,
                 barangayCertUrl: barangayCertUrl,
                 cedulaUrl: cedulaUrl,
                 fishRStatus: 'Pending',
-                boatRStatus: 'Pending',
                 barangayCertStatus: 'Pending',
                 cedulaStatus: 'Pending',
                 overallStatus: 'Pending',
                 rejectionReason: '',
             };
+
+            if (!isResubmission) {
+                // For new submissions, BoatR is not applicable yet.
+                submissionData.boatRId = "N/A";
+                submissionData.boatRStatus = 'Approved'; // Default to approved as it's not required for initial verification
+            }
 
             if (isResubmission) {
                 // If it's a resubmission, update the existing document
@@ -296,7 +294,7 @@ export default function FisherfolkHomePage() {
         if (!userVerification) return [];
         const items = [];
         if (userVerification.fishRStatus === 'Rejected') items.push('FishR ID');
-        if (userVerification.boatRStatus === 'Rejected') items.push('BoatR ID');
+        if (userVerification.boatRStatus === 'Rejected' && userVerification.boatRId !== 'N/A') items.push('BoatR ID');
         if (userVerification.barangayCertStatus === 'Rejected') items.push('Barangay Certificate');
         if (userVerification.cedulaStatus === 'Rejected') items.push('Cedula');
         return items;
