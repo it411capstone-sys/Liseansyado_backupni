@@ -28,6 +28,7 @@ import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { compressImage } from "@/lib/image-compression";
 import { useAuth } from "@/hooks/use-auth";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { cn } from "@/lib/utils";
 
 const feeCategories = {
     vessels: [
@@ -414,6 +415,8 @@ function AdminInspectionsPageContent() {
         for (const key in updatedRegData) {
             if (updatedRegData[key as keyof typeof updatedRegData] !== undefined) {
                 sanitizedData[key] = updatedRegData[key as keyof typeof updatedRegData];
+            } else {
+                sanitizedData[key] = ''; // Replace undefined with empty string
             }
         }
         
