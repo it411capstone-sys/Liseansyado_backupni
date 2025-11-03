@@ -5,7 +5,7 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, Edit, Trash2, Check, X, Wallet, Award, Ship, FileText, Upload, Save, ArrowLeft, Receipt, CalendarIcon } from "lucide-react";
+import { PlusCircle, MoreHorizontal, Edit, Trash2, Check, X, Wallet, Award, Ship, FileText, Upload, Save, ArrowLeft, Receipt, CalendarIcon, Eye, Printer, QrCode, ExternalLink } from "lucide-react";
 import { useTranslation } from "@/contexts/language-context";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { collection, onSnapshot, addDoc, doc, updateDoc, deleteDoc, query, orderBy, setDoc, getDoc, where, getDocs } from "firebase/firestore";
@@ -41,6 +41,7 @@ import { Separator } from "@/components/ui/separator";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
+import { LicenseTemplate } from "@/components/admin/license-template";
 
 const createAuditLog = async (userId: string, userName: string, action: AuditLogAction, targetId: string, details?: any) => {
     try {
@@ -80,6 +81,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
     const [currentStep, setCurrentStep] = useState<WorkflowStep>('register');
     const [registration, setRegistration] = useState<Registration | null>(initialRegistration);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [issuedLicense, setIssuedLicense] = useState<License | null>(null);
     
     // Registration State
     const [ownerInfo, setOwnerInfo] = useState<any | null>(null);
@@ -108,6 +110,38 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
     const [receiptPhoto, setReceiptPhoto] = useState<File | null>(null);
     const receiptFileRef = useRef<HTMLInputElement>(null);
 
+    // License State
+    const [isViewingLicense, setIsViewingLicense] = useState(false);
+    const [isViewingQr, setIsViewingQr] = useState(false);
+    const printableLicenseRef = useRef<HTMLDivElement>(null);
+    const printableQrRef = useRef<HTMLDivElement>(null);
+
+    const handlePrint = (printableRef: React.RefObject<HTMLDivElement>) => {
+        const content = printableRef.current;
+        if (content) {
+            const printWindow = window.open('', '', 'height=800,width=800');
+            if (printWindow) {
+                printWindow.document.write('<html><head><title>Print</title>');
+                const styles = Array.from(document.styleSheets)
+                    .map(styleSheet => {
+                        try {
+                            return Array.from(styleSheet.cssRules).map(rule => rule.cssText).join('');
+                        } catch (e) { return ''; }
+                    }).join('');
+                printWindow.document.write(`<style>${styles}</style></head><body>`);
+                printWindow.document.write(content.innerHTML);
+                printWindow.document.write('</body></html>');
+                printWindow.document.close();
+                printWindow.focus();
+                setTimeout(() => {
+                    printWindow.print();
+                    printWindow.close();
+                }, 500);
+            }
+        }
+    };
+
+
     useEffect(() => {
         const fetchInspection = async (regId: string) => {
             const q = query(collection(db, 'inspections'), where('registrationId', '==', regId));
@@ -123,11 +157,24 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
             }
         };
 
+        const fetchLicense = async (regId: string) => {
+            const q = query(collection(db, 'licenses'), where('registrationId', '==', regId));
+            const querySnapshot = await getDocs(q);
+            if (!querySnapshot.empty) {
+                const licenseDoc = querySnapshot.docs[0];
+                setIssuedLicense({id: licenseDoc.id, ...licenseDoc.data()} as License);
+            }
+        };
+
         setRegistration(initialRegistration);
         if (initialRegistration) {
-            setCurrentStep(getStepFromStatus(initialRegistration.status));
+            const currentStep = getStepFromStatus(initialRegistration.status);
+            setCurrentStep(currentStep);
             setEditableRegDetails(initialRegistration);
             fetchInspection(initialRegistration.id);
+            if (initialRegistration.status === 'Licensed') {
+                fetchLicense(initialRegistration.id);
+            }
         } else {
             setCurrentStep('register');
             setRegStep(1);
@@ -135,8 +182,15 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
             setEditableRegDetails({});
             setInspection(null);
             setFeeSummary(null);
+            setIssuedLicense(null);
         }
     }, [initialRegistration]);
+    
+    useEffect(() => {
+        if (currentStep === 'license' && registration && !issuedLicense) {
+            handleIssueLicense();
+        }
+    }, [currentStep, registration, issuedLicense]);
 
     const handleNextRegStep = (values: any) => {
         setOwnerInfo(values);
@@ -261,15 +315,16 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
             const uploadedPhotos = await Promise.all(photoUploads);
 
             let inspectionId = inspection?.id;
-            const inspectionData = {
+            const inspectionData: Omit<Inspection, 'id'> = {
                 registrationId: registration.id,
                 vesselName: registration.vesselName || registration.gearType,
-                date: inspectionDate ? format(inspectionDate, 'yyyy-MM-dd') : null,
+                date: inspectionDate ? format(inspectionDate, 'yyyy-MM-dd') : new Date(),
                 inspector: inspectorName,
                 notes: inspectorNotes,
                 checklist,
                 photos: uploadedPhotos,
-                feeSummary
+                feeSummary,
+                status: isCompliant ? 'Completed' : 'Flagged'
             };
 
             if (inspectionId) {
@@ -306,19 +361,21 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
     const handlePaymentSubmit = async () => {
         if (!user || !userData || !registration) return;
         setIsSubmitting(true);
+        
+        let receiptUrl: string | null = null;
         try {
-            const paymentDetails: any = {
-                orNumber: orNumber,
-                date: new Date().toISOString(),
-                receiptUrl: null,
-            };
-
             if (receiptPhoto) {
                 const compressedPhoto = await compressImage(receiptPhoto);
                 const photoRef = ref(storage, `caravan_receipts/${registration.id}/${compressedPhoto.name}`);
                 await uploadBytes(photoRef, compressedPhoto);
-                paymentDetails.receiptUrl = await getDownloadURL(photoRef);
+                receiptUrl = await getDownloadURL(photoRef);
             }
+            
+            const paymentDetails = {
+                orNumber: orNumber,
+                date: new Date().toISOString(),
+                receiptUrl: receiptUrl,
+            };
             
             await updateDoc(doc(db, "caravan", registration.id), {
                 status: 'Paid',
@@ -338,7 +395,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
     };
 
     const handleIssueLicense = async () => {
-        if (!user || !userData || !registration) return;
+        if (!user || !userData || !registration || issuedLicense) return;
         setIsSubmitting(true);
         try {
             const licenseId = `LIC-${registration.id.replace(/-/g, '')}`;
@@ -351,6 +408,8 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
                 expiryDate: format(new Date(new Date().getFullYear(), 11, 31), "yyyy-MM-dd"),
                 status: 'Active',
                 ownerEmail: registration.email,
+                address: registration.address,
+                contact: registration.contact
             };
             await setDoc(doc(db, "licenses", licenseId), newLicense);
              await updateDoc(doc(db, "caravan", registration.id), {
@@ -358,8 +417,9 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
                 history: [...registration.history, { action: 'License Issued', date: new Date().toISOString(), actor: userData.displayName }],
             });
             await createAuditLog(user.uid, userData.displayName, 'ADMIN_LICENSE_ISSUED', registration.id, { licenseId });
+            setIssuedLicense(newLicense);
+            setRegistration(prev => prev ? {...prev, status: 'Licensed'} : null);
             toast({ title: "License Issued", description: `License ${licenseId} has been created.` });
-            onOpenChange(false); // Close dialog on completion
         } catch (error) {
             toast({ variant: 'destructive', title: 'Error', description: "Could not issue license." });
         } finally {
@@ -568,13 +628,81 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
             <Button onClick={handlePaymentSubmit} disabled={isSubmitting}>Proceed to License</Button>
         </div>
     );
-    const renderLicenseStep = () => (
-        <div className="space-y-4 text-center">
-            <h3 className="font-semibold text-lg">Issue License</h3>
-            <p>Ready to issue the final license for this registration.</p>
-            <Button onClick={handleIssueLicense} disabled={isSubmitting}>Issue License and Finish</Button>
-        </div>
-    );
+    const renderLicenseStep = () => {
+        if (isSubmitting || !issuedLicense) {
+            return (
+                <div className="space-y-4 text-center p-8">
+                    <Loader2 className="h-12 w-12 text-primary animate-spin mx-auto"/>
+                    <h3 className="font-semibold text-lg">Generating License...</h3>
+                    <p>Please wait while the license and QR code are being created.</p>
+                </div>
+            );
+        }
+
+        return (
+            <div className="space-y-6 text-center">
+                <div className="flex justify-center">
+                    <div className="rounded-full bg-green-100 p-3">
+                        <Check className="h-10 w-10 text-green-600" />
+                    </div>
+                </div>
+                <div>
+                    <h3 className="font-semibold text-lg">License Issued Successfully!</h3>
+                    <p className="text-muted-foreground">The digital license is now available. You can view or print it.</p>
+                </div>
+                <div className="flex gap-4 justify-center">
+                    <Button variant="outline" onClick={() => setIsViewingLicense(true)}>
+                        <Eye className="mr-2 h-4 w-4" /> View E-License
+                    </Button>
+                    <Button variant="outline" onClick={() => setIsViewingQr(true)}>
+                        <QrCode className="mr-2 h-4 w-4" /> View QR Code
+                    </Button>
+                </div>
+
+                {/* Dialog for E-License */}
+                <Dialog open={isViewingLicense} onOpenChange={setIsViewingLicense}>
+                    <DialogContent className="max-w-4xl p-0">
+                        <ScrollArea className="max-h-[90vh]">
+                            <LicenseTemplate ref={printableLicenseRef} license={issuedLicense} registration={registration!} inspection={inspection} />
+                        </ScrollArea>
+                        <DialogFooter className="p-4 border-t no-print">
+                             <Button onClick={() => handlePrint(printableLicenseRef)}><Printer className="mr-2 h-4 w-4"/>Print</Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+
+                {/* Dialog for QR Code */}
+                <Dialog open={isViewingQr} onOpenChange={setIsViewingQr}>
+                    <DialogContent className="max-w-sm">
+                         <div ref={printableQrRef}>
+                            <div className="bg-white p-6 rounded-lg shadow-md text-black">
+                                <h2 className="text-2xl font-bold text-center tracking-wider">SCAN HERE</h2>
+                                <div className="bg-primary/10 p-4 rounded-lg mt-4">
+                                    <Image 
+                                        src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(`${window.location.origin}/profile/${issuedLicense.registrationId}`)}&bgcolor=ffffff`}
+                                        width={250} 
+                                        height={250} 
+                                        alt={`QR Code for ${issuedLicense.registrationId}`} 
+                                        className="mx-auto"
+                                    />
+                                </div>
+                                <div className="text-center mt-4">
+                                    <p className="font-semibold text-lg">{issuedLicense.name}</p>
+                                    <p className="text-sm text-muted-foreground">{issuedLicense.type} License</p>
+                                    <p className="text-lg font-mono tracking-wider mt-1">{issuedLicense.id}</p>
+                                </div>
+                            </div>
+                        </div>
+                        <DialogFooter className="p-4 border-t no-print">
+                            <Button onClick={() => handlePrint(printableQrRef)} className="w-full">
+                                <Printer className="mr-2 h-4 w-4"/> Print QR Code
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+            </div>
+        );
+    };
 
     const renderContent = () => {
         switch (currentStep) {
