@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuCheckboxItem, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
 import { Search, MoreHorizontal, LinkIcon, Receipt, Hash, Bell, ListFilter, Check, FileLock, FilePen, XCircle, ArrowUpDown } from "lucide-react";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { useTranslation } from "@/contexts/language-context";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
@@ -45,6 +45,232 @@ const createAuditLog = async (userId: string, userName: string, action: AuditLog
         console.error("Error writing audit log: ", error);
     }
 };
+
+const DetailsPanel = ({
+    payment,
+    role,
+    fisherfolk,
+    inspections,
+    orNumber,
+    isCertified,
+    onOrNumberChange,
+    onIsCertifiedChange,
+    onMtoSubmit,
+    onMaoVerify,
+    onRejectPayment,
+    onEditPayment
+}: {
+    payment: Payment | null;
+    role: 'admin' | 'mto';
+    fisherfolk: Record<string, Fisherfolk>;
+    inspections: Inspection[];
+    orNumber: string;
+    isCertified: boolean;
+    onOrNumberChange: (value: string) => void;
+    onIsCertifiedChange: (value: boolean) => void;
+    onMtoSubmit: (paymentId: string) => void;
+    onMaoVerify: (paymentId: string) => void;
+    onRejectPayment: (paymentId: string) => void;
+    onEditPayment: (payment: Payment) => void;
+}) => {
+    const { t } = useTranslation();
+
+    const getPayerAvatar = (payerId: string) => {
+        return fisherfolk[payerId]?.avatarUrl || `https://i.pravatar.cc/150?u=${payerId}`;
+    };
+
+    if (!payment) {
+        return (
+            <Card className="h-full flex items-center justify-center">
+                <CardContent className="text-center p-6">
+                    <Receipt className="mx-auto h-12 w-12 text-muted-foreground" />
+                    <h3 className="mt-4 text-lg font-medium">{t("No Payment Selected")}</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">{t("Click on a transaction from the list to view its details here.")}</p>
+                </CardContent>
+            </Card>
+        );
+    }
+    const currentInspection = inspections.find(i => i.registrationId === payment.registrationId);
+
+    return (
+        <Card>
+            <CardHeader>
+                <div className="flex justify-between items-start">
+                    <div>
+                        <CardTitle className="text-sm font-mono">{payment.transactionId}</CardTitle>
+                        <CardDescription>{payment.date}</CardDescription>
+                    </div>
+                </div>
+            </CardHeader>
+            <CardContent className="space-y-4 text-sm">
+                {currentInspection?.feeSummary && (
+                    <div>
+                        <h4 className="font-medium mb-2 text-foreground">Fee Details</h4>
+                        <div className="p-4 border rounded-lg space-y-2 bg-muted/30">
+                            {currentInspection.feeSummary.items.map(item => (
+                                <div key={item.item} className="flex justify-between items-center text-sm">
+                                    <span>
+                                        {item.item}
+                                        {item.hasQuantity && item.quantity > 1 && (
+                                            <span className="text-muted-foreground text-xs ml-2"> (x{item.quantity})</span>
+                                        )}
+                                    </span>
+                                    <span>Php {(item.fee * item.quantity).toFixed(2)}</span>
+                                </div>
+                            ))}
+                            <Separator className="my-2" />
+                            <div className="flex justify-between items-center font-bold">
+                                <span>TOTAL</span>
+                                <span>Php {currentInspection.feeSummary.total.toFixed(2)}</span>
+                            </div>
+                        </div>
+                    </div>
+                )}
+                <Separator />
+                <div className="flex justify-between items-center">
+                    <span className="text-muted-foreground">{t("Amount")}</span>
+                    <span className="font-bold text-lg">₱{payment.amount.toFixed(2)}</span>
+                </div>
+                <Separator />
+
+                <div>
+                    <h4 className="font-medium mb-2">{t("Payer Information")}</h4>
+                    <div className="flex items-center gap-2 p-2 rounded-md bg-muted">
+                        <Avatar className="h-10 w-10">
+                            <AvatarImage src={getPayerAvatar(payment.payerId)} />
+                            <AvatarFallback>{payment.payerName.charAt(0)}</AvatarFallback>
+                        </Avatar>
+                        <div>
+                            <p className="font-semibold">{payment.payerName}</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <h4 className="font-medium mb-2">{t("Registration Details")}</h4>
+                    {role === 'mto' ? (
+                        <Button variant="outline" className="w-full justify-start" disabled>
+                            <FileLock className="mr-2 h-4 w-4" />
+                            {payment.registrationId}
+                        </Button>
+                    ) : (
+                        <Link href={`/admin/registrations?id=${payment.registrationId}`} className="w-full">
+                            <Button variant="outline" className="w-full justify-start">
+                                <LinkIcon className="mr-2 h-4 w-4" />
+                                {payment.registrationId}
+                            </Button>
+                        </Link>
+                    )}
+                </div>
+
+                {payment.uploadedReceiptUrl && role === 'admin' && (
+                    <Dialog>
+                        <DialogTrigger asChild>
+                            <div>
+                                <h4 className="font-medium mb-2">{t("Uploaded Receipt")}</h4>
+                                <img src={payment.uploadedReceiptUrl} alt="Receipt" className="rounded-md border cursor-pointer hover:opacity-80" />
+                            </div>
+                        </DialogTrigger>
+                        <DialogContent>
+                            <DialogHeader>
+                                <DialogTitle>{t("Uploaded Receipt")}</DialogTitle>
+                                <DialogDescription>Transaction ID: {payment.transactionId}</DialogDescription>
+                            </DialogHeader>
+                            <img src={payment.uploadedReceiptUrl} alt="Receipt" className="rounded-md w-full h-auto" />
+                        </DialogContent>
+                    </Dialog>
+                )}
+
+                {role === 'admin' && payment.uploadedOrNumber && (
+                    <div>
+                        <Label htmlFor="or-number-fisherfolk">{t("OR Number (from Fisherfolk)")}</Label>
+                        <div className="flex items-center gap-2 p-2 rounded-md bg-muted font-mono text-xs min-h-10">
+                            <Hash className="h-4 w-4" />
+                            {payment.uploadedOrNumber}
+                        </div>
+                    </div>
+                )}
+
+                <div>
+                    <Label htmlFor="or-number">{t("OR Number")}</Label>
+                    {role === 'mto' && payment.status !== 'For Verification' && payment.status !== 'Paid' ? (
+                        <div className="space-y-4">
+                            <Input
+                                id="or-number"
+                                placeholder="Enter Official Receipt No."
+                                value={orNumber}
+                                onChange={(e) => onOrNumberChange(e.target.value)}
+                                disabled={payment.status === 'For Verification' || payment.status === 'Paid'}
+                            />
+                            <div className="p-4 border rounded-md space-y-4">
+                                <div className="flex items-start space-x-3">
+                                    <Checkbox id="certification" checked={isCertified} onCheckedChange={(checked) => onIsCertifiedChange(!!checked)} className="mt-1" disabled={payment.status === 'For Verification' || payment.status === 'Paid'} />
+                                    <div className="grid gap-1.5 leading-none">
+                                        <label
+                                            htmlFor="certification"
+                                            className="text-xs italic text-muted-foreground"
+                                        >
+                                            "I hereby CERTIFY that the mentioned applicant for Fishing permits / licenses paid the corresponding fees under Municipal Ordinance 6-2010 and Municipal Revenue Code."
+                                        </label>
+                                    </div>
+                                </div>
+                                <div className="text-center">
+                                    <p className="font-semibold">MS. MARY JANE C. CANTUTAY</p>
+                                    <p className="text-xs text-muted-foreground">Municipal Treasurer</p>
+                                </div>
+                            </div>
+
+                            <Button className="w-full" onClick={() => onMtoSubmit(payment.id)} disabled={payment.status === 'For Verification' || payment.status === 'Paid'}>Submit to MAO</Button>
+                        </div>
+                    ) : (
+                        <div className="flex items-center gap-2 p-2 rounded-md bg-muted font-mono text-xs min-h-10">
+                            <Hash className="h-4 w-4" />
+                            {(payment.referenceNumber && payment.referenceNumber !== 'N/A') ? payment.referenceNumber : (orNumber || 'Not provided')}
+                        </div>
+                    )}
+                </div>
+
+                {role === 'admin' && payment.mtoVerifiedStatus === 'verified' && payment.status === 'For Verification' && (
+                    <AlertDialog>
+                        <Separator />
+                        <div className="space-y-2 text-center">
+                            <div className="space-y-2">
+                                <Button
+                                    variant="default"
+                                    className="w-full"
+                                    disabled={!payment.uploadedOrNumber || !payment.uploadedReceiptUrl}
+                                    onClick={() => onMaoVerify(payment.id)}
+                                    title={!payment.uploadedOrNumber || !payment.uploadedReceiptUrl ? "Fisherfolk has not submitted their receipt yet." : "Verify Payment"}
+                                >
+                                    <Check className="mr-2 h-4 w-4" /> {t("Verify Payment")}
+                                </Button>
+                                <AlertDialogTrigger asChild>
+                                    <Button variant="destructive" className="w-full" onClick={(e) => { e.stopPropagation(); }}>
+                                        <XCircle className="mr-2 h-4 w-4" /> Reject Payment
+                                    </Button>
+                                </AlertDialogTrigger>
+                            </div>
+                        </div>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>Reject Payment Confirmation</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    Are you sure you want to reject this payment? This action cannot be undone.
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction onClick={() => onRejectPayment(payment.id)}>
+                                    Reject
+                                </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                )}
+            </CardContent>
+        </Card>
+    );
+}
 
 export function PaymentsClient({ role }: { role: 'admin' | 'mto' }) {
     const { toast } = useToast();
@@ -210,7 +436,7 @@ export function PaymentsClient({ role }: { role: 'admin' | 'mto' }) {
         }
     };
 
-    const handleMtoSubmit = async (paymentId: string) => {
+    const handleMtoSubmit = useCallback(async (paymentId: string) => {
         if (!paymentId || !selectedPayment || !user || !userData) return;
         if (!orNumber) {
             toast({
@@ -254,9 +480,9 @@ export function PaymentsClient({ role }: { role: 'admin' | 'mto' }) {
                 category: 'Payment'
             });
         }
-    };
+    }, [orNumber, isCertified, user, userData, selectedPayment, fisherfolk, toast]);
 
-    const handleMaoVerify = async (paymentId: string) => {
+    const handleMaoVerify = useCallback(async (paymentId: string) => {
         if (!paymentId || !user || !userData) return;
         const paymentToVerify = localPayments.find(p => p.id === paymentId);
         if (!paymentToVerify) return;
@@ -290,9 +516,9 @@ export function PaymentsClient({ role }: { role: 'admin' | 'mto' }) {
             console.error("Error verifying payment:", error);
             toast({ variant: "destructive", title: "Error", description: "Failed to verify payment." });
         }
-    };
+    }, [user, userData, localPayments, toast]);
 
-    const handleRejectPayment = async (paymentId: string) => {
+    const handleRejectPayment = useCallback(async (paymentId: string) => {
         if (!paymentId || !user || !userData) return;
         const paymentToReject = localPayments.find(p => p.id === paymentId);
         if (!paymentToReject) return;
@@ -306,9 +532,9 @@ export function PaymentsClient({ role }: { role: 'admin' | 'mto' }) {
         });
         
         await handleSendNotification({ ...paymentToReject, status: 'Failed' });
-    };
+    }, [user, userData, localPayments, toast]);
 
-    const handleSelectPayment = (payment: Payment) => {
+    const handleSelectPayment = useCallback((payment: Payment) => {
         setSelectedPayment(payment);
         if(user && userData) {
             createAuditLog(user.uid, userData.displayName, 'ADMIN_PAYMENT_VIEWED', payment.id);
@@ -319,20 +545,16 @@ export function PaymentsClient({ role }: { role: 'admin' | 'mto' }) {
         }
         setOrNumber(initialOrNumber);
         setIsCertified(payment.mtoVerifiedStatus === 'verified');
-    };
+    }, [user, userData]);
     
-    const handleEditPayment = (payment: Payment) => {
+    const handleEditPayment = useCallback((payment: Payment) => {
         if (!payment.id) return;
         updatePaymentInDb(payment.id, { status: 'Pending', mtoVerifiedStatus: 'unverified' });
         toast({
             title: "Payment Now Editable",
             description: `You can now edit the OR Number for payment ${payment.id}.`,
         });
-    };
-    
-    const getPayerAvatar = (payerId: string) => {
-        return fisherfolk[payerId]?.avatarUrl || `https://i.pravatar.cc/150?u=${payerId}`;
-    };
+    }, [toast]);
     
     useEffect(() => {
         if (selectedPayment) {
@@ -341,200 +563,6 @@ export function PaymentsClient({ role }: { role: 'admin' | 'mto' }) {
         }
     }, [localPayments, selectedPayment?.id]);
     
-    const DetailsPanel = ({ payment }: { payment: Payment | null }) => {
-        if (!payment) {
-          return (
-            <Card className="h-full flex items-center justify-center">
-              <CardContent className="text-center p-6">
-                <Receipt className="mx-auto h-12 w-12 text-muted-foreground" />
-                <h3 className="mt-4 text-lg font-medium">{t("No Payment Selected")}</h3>
-                <p className="mt-1 text-sm text-muted-foreground">{t("Click on a transaction from the list to view its details here.")}</p>
-              </CardContent>
-            </Card>
-          );
-        }
-        const currentInspection = inspections.find(i => i.registrationId === payment.registrationId);
-
-        return (
-            <Card>
-                  <CardHeader>
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <CardTitle className="text-sm font-mono">{payment.transactionId}</CardTitle>
-                        <CardDescription>{payment.date}</CardDescription>
-                      </div>
-                      <Badge variant={getStatusBadgeVariant(payment.status)} className="capitalize">{t(payment.status)}</Badge>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-4 text-sm">
-                    {currentInspection?.feeSummary && (
-                      <div>
-                          <h4 className="font-medium mb-2 text-foreground">Fee Details</h4>
-                          <div className="p-4 border rounded-lg space-y-2 bg-muted/30">
-                              {currentInspection.feeSummary.items.map(item => (
-                                  <div key={item.item} className="flex justify-between items-center text-sm">
-                                      <span>
-                                          {item.item}
-                                          {item.hasQuantity && item.quantity > 1 && (
-                                              <span className="text-muted-foreground text-xs ml-2"> (x{item.quantity})</span>
-                                          )}
-                                      </span>
-                                      <span>Php {(item.fee * item.quantity).toFixed(2)}</span>
-                                  </div>
-                              ))}
-                              <Separator className="my-2" />
-                              <div className="flex justify-between items-center font-bold">
-                                  <span>TOTAL</span>
-                                  <span>Php {currentInspection.feeSummary.total.toFixed(2)}</span>
-                              </div>
-                          </div>
-                      </div>
-                    )}
-                    <Separator />
-                    <div className="flex justify-between items-center">
-                      <span className="text-muted-foreground">{t("Amount")}</span>
-                      <span className="font-bold text-lg">₱{payment.amount.toFixed(2)}</span>
-                    </div>
-                    <Separator />
-
-                    <div>
-                      <h4 className="font-medium mb-2">{t("Payer Information")}</h4>
-                      <div className="flex items-center gap-2 p-2 rounded-md bg-muted">
-                        <Avatar className="h-10 w-10">
-                          <AvatarImage src={getPayerAvatar(payment.payerId)} />
-                          <AvatarFallback>{payment.payerName.charAt(0)}</AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <p className="font-semibold">{payment.payerName}</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div>
-                      <h4 className="font-medium mb-2">{t("Registration Details")}</h4>
-                      {role === 'mto' ? (
-                        <Button variant="outline" className="w-full justify-start" disabled>
-                          <FileLock className="mr-2 h-4 w-4" />
-                          {payment.registrationId}
-                        </Button>
-                      ) : (
-                        <Link href={`/admin/registrations?id=${payment.registrationId}`} className="w-full">
-                          <Button variant="outline" className="w-full justify-start">
-                            <LinkIcon className="mr-2 h-4 w-4" />
-                            {payment.registrationId}
-                          </Button>
-                        </Link>
-                      )}
-                    </div>
-
-                    {payment.uploadedReceiptUrl && role === 'admin' && (
-                        <Dialog>
-                            <DialogTrigger asChild>
-                                <div>
-                                    <h4 className="font-medium mb-2">{t("Uploaded Receipt")}</h4>
-                                    <img src={payment.uploadedReceiptUrl} alt="Receipt" className="rounded-md border cursor-pointer hover:opacity-80" />
-                                </div>
-                            </DialogTrigger>
-                            <DialogContent>
-                                <DialogHeader>
-                                    <DialogTitle>{t("Uploaded Receipt")}</DialogTitle>
-                                    <DialogDescription>Transaction ID: {payment.transactionId}</DialogDescription>
-                                </DialogHeader>
-                                <img src={payment.uploadedReceiptUrl} alt="Receipt" className="rounded-md w-full h-auto" />
-                            </DialogContent>
-                        </Dialog>
-                    )}
-
-                    {role === 'admin' && payment.uploadedOrNumber && (
-                      <div>
-                        <Label htmlFor="or-number-fisherfolk">{t("OR Number (from Fisherfolk)")}</Label>
-                        <div className="flex items-center gap-2 p-2 rounded-md bg-muted font-mono text-xs min-h-10">
-                          <Hash className="h-4 w-4" />
-                          {payment.uploadedOrNumber}
-                        </div>
-                      </div>
-                    )}
-
-                    <div>
-                      <Label htmlFor="or-number">{t("OR Number")}</Label>
-                      {role === 'mto' && payment.status !== 'For Verification' && payment.status !== 'Paid' ? (
-                        <div className="space-y-4">
-                          <Input
-                            id="or-number"
-                            placeholder="Enter Official Receipt No."
-                            value={orNumber}
-                            onChange={(e) => setOrNumber(e.target.value)}
-                            disabled={payment.status === 'For Verification' || payment.status === 'Paid'}
-                          />
-                          <div className="p-4 border rounded-md space-y-4">
-                            <div className="flex items-start space-x-3">
-                              <Checkbox id="certification" checked={isCertified} onCheckedChange={(checked) => setIsCertified(!!checked)} className="mt-1" disabled={payment.status === 'For Verification' || payment.status === 'Paid'} />
-                              <div className="grid gap-1.5 leading-none">
-                                <label
-                                  htmlFor="certification"
-                                  className="text-xs italic text-muted-foreground"
-                                >
-                                  "I hereby CERTIFY that the mentioned applicant for Fishing permits / licenses paid the corresponding fees under Municipal Ordinance 6-2010 and Municipal Revenue Code."
-                                </label>
-                              </div>
-                            </div>
-                            <div className="text-center">
-                              <p className="font-semibold">MS. MARY JANE C. CANTUTAY</p>
-                              <p className="text-xs text-muted-foreground">Municipal Treasurer</p>
-                            </div>
-                          </div>
-
-                          <Button className="w-full" onClick={() => handleMtoSubmit(payment.id)} disabled={payment.status === 'For Verification' || payment.status === 'Paid'}>Submit to MAO</Button>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-2 p-2 rounded-md bg-muted font-mono text-xs min-h-10">
-                          <Hash className="h-4 w-4" />
-                          {(payment.referenceNumber && payment.referenceNumber !== 'N/A') ? payment.referenceNumber : (orNumber || 'Not provided')}
-                        </div>
-                      )}
-                    </div>
-
-                    {role === 'admin' && payment.mtoVerifiedStatus === 'verified' && payment.status === 'For Verification' && (
-                      <AlertDialog>
-                        <Separator />
-                        <div className="space-y-2 text-center">
-                          <div className="space-y-2">
-                            <Button
-                              variant="default"
-                              className="w-full"
-                              disabled={!payment.uploadedOrNumber || !payment.uploadedReceiptUrl}
-                              onClick={() => handleMaoVerify(payment.id)}
-                              title={!payment.uploadedOrNumber || !payment.uploadedReceiptUrl ? "Fisherfolk has not submitted their receipt yet." : "Verify Payment"}
-                            >
-                              <Check className="mr-2 h-4 w-4" /> {t("Verify Payment")}
-                            </Button>
-                            <AlertDialogTrigger asChild>
-                              <Button variant="destructive" className="w-full" onClick={(e) => { e.stopPropagation(); }}>
-                                <XCircle className="mr-2 h-4 w-4" /> Reject Payment
-                              </Button>
-                            </AlertDialogTrigger>
-                          </div>
-                        </div>
-                         <AlertDialogContent>
-                            <AlertDialogHeader>
-                            <AlertDialogTitle>Reject Payment Confirmation</AlertDialogTitle>
-                            <AlertDialogDescription>
-                                Are you sure you want to reject this payment? This action cannot be undone.
-                            </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => handleRejectPayment(payment.id)}>
-                                Reject
-                            </AlertDialogAction>
-                            </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    )}
-                  </CardContent>
-                </Card>
-        );
-    }
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
@@ -673,7 +701,20 @@ export function PaymentsClient({ role }: { role: 'admin' | 'mto' }) {
               </Card>
             </div>
             <div className="hidden md:block md:col-span-2">
-                <DetailsPanel payment={selectedPayment} />
+                <DetailsPanel
+                    payment={selectedPayment}
+                    role={role}
+                    fisherfolk={fisherfolk}
+                    inspections={inspections}
+                    orNumber={orNumber}
+                    isCertified={isCertified}
+                    onOrNumberChange={setOrNumber}
+                    onIsCertifiedChange={setIsCertified}
+                    onMtoSubmit={handleMtoSubmit}
+                    onMaoVerify={handleMaoVerify}
+                    onRejectPayment={handleRejectPayment}
+                    onEditPayment={handleEditPayment}
+                />
             </div>
           </div>
         
@@ -682,7 +723,20 @@ export function PaymentsClient({ role }: { role: 'admin' | 'mto' }) {
                 <DialogTitle>Payment Details</DialogTitle>
             </DialogHeader>
             <ScrollArea className="max-h-[80vh]">
-               <DetailsPanel payment={selectedPayment} />
+               <DetailsPanel
+                    payment={selectedPayment}
+                    role={role}
+                    fisherfolk={fisherfolk}
+                    inspections={inspections}
+                    orNumber={orNumber}
+                    isCertified={isCertified}
+                    onOrNumberChange={setOrNumber}
+                    onIsCertifiedChange={setIsCertified}
+                    onMtoSubmit={handleMtoSubmit}
+                    onMaoVerify={handleMaoVerify}
+                    onRejectPayment={handleRejectPayment}
+                    onEditPayment={handleEditPayment}
+               />
             </ScrollArea>
         </DialogContent>
       </Dialog>
