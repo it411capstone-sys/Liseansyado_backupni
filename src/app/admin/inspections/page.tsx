@@ -410,20 +410,21 @@ function AdminInspectionsPageContent() {
         let updatedRegData: Partial<Registration> = { ...editableRegDetails };
         
         // Sanitize data to prevent saving 'undefined'
+        const sanitizedData: { [key: string]: any } = {};
         for (const key in updatedRegData) {
-            if (updatedRegData[key as keyof typeof updatedRegData] === undefined) {
-                delete updatedRegData[key as keyof typeof updatedRegData];
+            if (updatedRegData[key as keyof typeof updatedRegData] !== undefined) {
+                sanitizedData[key] = updatedRegData[key as keyof typeof updatedRegData];
             }
         }
         
         if (registration.type === 'Vessel') {
-            updatedRegData.vesselDetails = `Name: ${editableRegDetails.vesselName || ''}, Type: ${editableRegDetails.vesselType || ''}, HP: ${editableRegDetails.horsePower || ''}, Make: ${editableRegDetails.engineMake || ''}, S/N: ${editableRegDetails.engineSerialNumber || ''}, GT: ${editableRegDetails.grossTonnage || ''}, L: ${editableRegDetails.length || ''}, B: ${editableRegDetails.breadth || ''}, D: ${editableRegDetails.depth || ''}, Place Built: ${editableRegDetails.placeBuilt || ''}, Material: ${editableRegDetails.materialUsed || ''}, Home Port: ${editableRegDetails.homePort || ''}, MFVR NO: ${editableRegDetails.mfvrNo || ''}, SSENS NO: ${editableRegDetails.ssensNo || ''}, MG Clearance NO: ${editableRegDetails.mgClearanceNo || ''}`;
+            sanitizedData.vesselDetails = `Name: ${sanitizedData.vesselName || ''}, Type: ${sanitizedData.vesselType || ''}, HP: ${sanitizedData.horsePower || ''}, Make: ${sanitizedData.engineMake || ''}, S/N: ${sanitizedData.engineSerialNumber || ''}, GT: ${sanitizedData.grossTonnage || ''}, L: ${sanitizedData.length || ''}, B: ${sanitizedData.breadth || ''}, D: ${sanitizedData.depth || ''}, Place Built: ${sanitizedData.placeBuilt || ''}, Material: ${sanitizedData.materialUsed || ''}, Home Port: ${sanitizedData.homePort || ''}, MFVR NO: ${sanitizedData.mfvrNo || ''}, SSENS NO: ${sanitizedData.ssensNo || ''}, MG Clearance NO: ${sanitizedData.mgClearanceNo || ''}`;
         } else {
-            updatedRegData.fishingGearDetails = `Type: ${editableRegDetails.gearType || ''}, Specs: ${editableRegDetails.specifications || ''}`;
+            sanitizedData.fishingGearDetails = `Type: ${sanitizedData.gearType || ''}, Specs: ${sanitizedData.specifications || ''}`;
         }
         
         try {
-            await updateDoc(regRef, updatedRegData);
+            await updateDoc(regRef, sanitizedData);
             toast({
                 title: "Registration Details Saved",
                 description: `Changes for ${registration.id} have been saved.`,
@@ -1000,8 +1001,13 @@ function AdminInspectionsPageContent() {
                                                 "LICENSE FEE: Fisherfolks Using Other Fishing Gears": feeCategories.otherGears,
                                                 "LICENSE FEE: Fisherfolk using traps/gears": feeCategories.traps,
                                                 "LICENSE FEE: Fisherfolks Using Hook and Line": feeCategories.hookAndLine,
-                                            }).map(([category, items]) => (
-                                                <div key={category}>
+                                            }).map(([category, items]) => {
+                                                const isVesselCategory = category === "VESSELS REGISTRATION FEE" || category === "CERTIFICATES";
+                                                const isGearCategory = category.startsWith("LICENSE FEE");
+                                                const isDisabled = (currentRegistration?.type === 'Gear' && isVesselCategory) || (currentRegistration?.type === 'Vessel' && isGearCategory);
+
+                                                return (
+                                                <div key={category} className={cn(isDisabled && "opacity-50 pointer-events-none")}>
                                                     <h4 className="font-bold mb-2">{category}</h4>
                                                     <div className="divide-y">
                                                         {items.map(item => (
@@ -1010,6 +1016,7 @@ function AdminInspectionsPageContent() {
                                                                     id={item.item}
                                                                     checked={selectedFees[item.item]}
                                                                     onCheckedChange={(checked) => handleFeeSelection(item.item, !!checked)}
+                                                                    disabled={isDisabled}
                                                                 />
                                                                 <div className="flex flex-col">
                                                                     <Label htmlFor={item.item}>{item.item}</Label>
@@ -1024,7 +1031,7 @@ function AdminInspectionsPageContent() {
                                                                                 placeholder="Qty"
                                                                                 value={feeQuantities[item.item] || ''}
                                                                                 onChange={(e) => handleQuantityChange(item.item, e.target.value)}
-                                                                                disabled={!selectedFees[item.item]}
+                                                                                disabled={!selectedFees[item.item] || isDisabled}
                                                                             />
                                                                             <span className="text-xs text-muted-foreground">{item.unit}</span>
                                                                         </div>
@@ -1037,7 +1044,7 @@ function AdminInspectionsPageContent() {
                                                         ))}
                                                     </div>
                                                 </div>
-                                            ))}
+                                            )})}
                                         </div>
                                         </ScrollArea>
                                         <Separator />
@@ -1123,7 +1130,7 @@ function AdminInspectionsPageContent() {
                 <div>
                     <h4 className="font-medium text-sm mb-2">{t("Compliance Checklist")}</h4>
                     <div className="space-y-2">
-                         {selectedInspectionForDetails?.checklist && (currentRegistration?.type === 'Vessel' ? vesselChecklistItems : gearChecklistItems).map(item => (
+                         {selectedInspectionForDetails?.checklist && (allRegistrations.find(r => r.id === selectedInspectionForDetails?.registrationId)?.type === 'Vessel' ? vesselChecklistItems : gearChecklistItems).map(item => (
                             <div key={item.id} className="flex items-center space-x-2">
                                 <Checkbox
                                     id={`view-${item.id}`}
