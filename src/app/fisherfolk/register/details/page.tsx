@@ -32,6 +32,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAuth } from "@/hooks/use-auth";
 import type { Registration, AuditLogAction } from "@/lib/types";
 import { useRouter, usePathname } from "next/navigation";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const formSchema = z.object({
   registrationType: z.enum(["vessel", "gear"], { required_error: "You need to select a registration type."}),
@@ -70,6 +71,38 @@ const formSchema = z.object({
         if (!data.specifications) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Specifications are required.", path: ["specifications"] });
     }
 });
+
+const stationaryGears = [
+    "Shrimp trap (Tigbacoe)",
+    "Tidal trap (Taba)",
+    "Fish corral (Taba)",
+    "Filter net (General)",
+    "Filter net Winged type (Saluran)",
+    "Filter net Non-winged, deep-water type (Tangab)",
+    "Filter net Non-winged, shallow-water type (Tangab)",
+    "Lift net, lighted (Bintahan)",
+    "Lift net, baited (Batak-batak)",
+    "Barrier Net",
+    "Barrier net (Sagpang)",
+];
+
+const nonStationaryGears = [
+    "Pots (Panggal, Timing, Bubo)",
+    "Crab liftnet (Bintol)",
+    "Gillnets (Panti)",
+    "Trammel net (Pakalot, Palubog)",
+    "Drive-in net (Ugnat)",
+    "Drive-in net (Sigbi)",
+    "Seine (Hila-hila, Panabyosan)",
+    "Push net (Sagudsong)",
+    "Net with shelter (Gango)",
+    "Line fishing (Taplik, Tiwtiw, Kitang)",
+    "Scoop net (Panadyap hipon, Sibot)",
+    "Dredge (Sudsud)",
+    "Modified scythe (Karet)",
+    "Spear (Pana)",
+];
+
 
 const createAuditLog = async (userId: string, userName: string, action: AuditLogAction, targetId: string) => {
     try {
@@ -532,13 +565,33 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack }: Fis
                           <FormMessage />
                         </FormItem>
                       )} />
-                      <FormField control={form.control} name="gearType" render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>{t("Gear Type")}</FormLabel>
-                          <FormControl><Input placeholder="e.g., Gillnet" {...field} /></FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )} />
+                      <FormField
+                          control={form.control}
+                          name="gearType"
+                          render={({ field }) => (
+                              <FormItem>
+                                  <FormLabel>{t("Gear Type")}</FormLabel>
+                                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                      <FormControl>
+                                          <SelectTrigger>
+                                              <SelectValue placeholder="Select a gear type" />
+                                          </SelectTrigger>
+                                      </FormControl>
+                                      <SelectContent>
+                                          <SelectGroup>
+                                              <SelectLabel>Stationary Fishing Gears</SelectLabel>
+                                              {stationaryGears.map(gear => <SelectItem key={gear} value={gear}>{gear}</SelectItem>)}
+                                          </SelectGroup>
+                                           <SelectGroup>
+                                              <SelectLabel>Non-stationary Fishing Gears</SelectLabel>
+                                              {nonStationaryGears.map(gear => <SelectItem key={gear} value={gear}>{gear}</SelectItem>)}
+                                          </SelectGroup>
+                                      </SelectContent>
+                                  </Select>
+                                  <FormMessage />
+                              </FormItem>
+                          )}
+                      />
                     </div>
                     <FormField control={form.control} name="specifications" render={({ field }) => (
                       <FormItem>
