@@ -3,7 +3,7 @@
 'use client';
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { License, Registration } from "@/lib/types";
+import { License, Registration, Inspection } from "@/lib/types";
 import Image from "next/image";
 import React, { useState, useEffect } from "react";
 import '@/app/print.css';
@@ -11,9 +11,10 @@ import '@/app/print.css';
 interface LicenseTemplateProps {
     license: License;
     registration: Registration;
+    inspection: Inspection | null | undefined;
 }
 
-export const LicenseTemplate = React.forwardRef<HTMLDivElement, LicenseTemplateProps>(({ license, registration }, ref) => {
+export const LicenseTemplate = React.forwardRef<HTMLDivElement, LicenseTemplateProps>(({ license, registration, inspection }, ref) => {
     const [origin, setOrigin] = useState('');
 
     useEffect(() => {
@@ -61,7 +62,7 @@ export const LicenseTemplate = React.forwardRef<HTMLDivElement, LicenseTemplateP
                             </div>
                             <div className="space-y-1">
                                 <p className="text-xs font-bold uppercase">BoatR ID No.</p>
-                                <p className="border bg-gray-50 p-2 text-sm rounded-md font-mono">{registration.boatrVerified ? registration.fishermanProfile.replace('FishR No: ', '') : 'N/A'}</p>
+                                <p className="border bg-gray-50 p-2 text-sm rounded-md font-mono">{`BOATR-${registration.id.split('-')[1]}`}</p>
                             </div>
                         </div>
                          <div className="space-y-1">
@@ -107,6 +108,20 @@ export const LicenseTemplate = React.forwardRef<HTMLDivElement, LicenseTemplateP
                             </div>
                         </>
                     )}
+                </div>
+                 <div className="mt-4">
+                    <p className="text-xs font-bold uppercase">Photos</p>
+                     <div className="grid grid-cols-3 gap-2 mt-1">
+                        {inspection?.photos && inspection.photos.length > 0 ? (
+                            inspection.photos.slice(0, 3).map((photo, index) => (
+                                <div key={index} className="border p-1 rounded-md">
+                                    <Image src={photo.url} alt={`Inspection photo ${index + 1}`} width={100} height={100} className="w-full h-auto object-cover"/>
+                                </div>
+                            ))
+                        ) : (
+                            <p className="text-xs text-gray-500 col-span-3">No inspection photos available.</p>
+                        )}
+                    </div>
                 </div>
             </div>
             

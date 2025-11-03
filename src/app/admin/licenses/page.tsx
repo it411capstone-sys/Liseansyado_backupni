@@ -1,5 +1,4 @@
 
-
 'use client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useTranslation } from "@/contexts/language-context";
@@ -9,7 +8,7 @@ import Image from "next/image";
 import { useEffect, useState, useMemo, useRef } from "react";
 import { collection, onSnapshot, doc, setDoc, query, where, orderBy, getDocs, addDoc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { License, Registration, Payment, AuditLogAction } from "@/lib/types";
+import { License, Registration, Payment, AuditLogAction, Inspection } from "@/lib/types";
 import { LicenseTemplate } from "@/components/admin/license-template";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -56,6 +55,7 @@ export default function AdminLicensesPage() {
     const [licenses, setLicenses] = useState<License[]>([]);
     const [allRegistrations, setAllRegistrations] = useState<Registration[]>([]);
     const [payments, setPayments] = useState<Payment[]>([]);
+    const [inspections, setInspections] = useState<Inspection[]>([]);
     const [selectedLicenseForView, setSelectedLicenseForView] = useState<License | null>(null);
     const [selectedLicenseForQr, setSelectedLicenseForQr] = useState<License | null>(null);
     const [selectedLicense, setSelectedLicense] = useState<License | null>(null);
@@ -75,6 +75,11 @@ export default function AdminLicensesPage() {
         if (!selectedLicenseForView) return null;
         return allRegistrations.find(r => r.id === selectedLicenseForView.registrationId);
     }, [selectedLicenseForView, allRegistrations]);
+    
+    const fullSelectedInspection = useMemo(() => {
+        if (!selectedLicenseForView) return null;
+        return inspections.find(i => i.registrationId === selectedLicenseForView.registrationId);
+    }, [selectedLicenseForView, inspections]);
 
     useEffect(() => {
         if (user && userData) {
@@ -223,10 +228,20 @@ export default function AdminLicensesPage() {
             setPayments(paymentsData);
         });
 
+        const unsubInspections = onSnapshot(collection(db, "inspections"), (snapshot) => {
+            const inspectionsData: Inspection[] = [];
+            snapshot.forEach((doc) => {
+                inspectionsData.push({ id: doc.id, ...doc.data() } as Inspection);
+            });
+            setInspections(inspectionsData);
+        });
+
+
         return () => {
             unsubLicenses();
             unsubRegistrations();
             unsubPayments();
+            unsubInspections();
         };
     }, []);
 
@@ -601,7 +616,7 @@ export default function AdminLicensesPage() {
             {selectedLicenseForView && fullSelectedRegistration &&
                 <>
                     <ScrollArea className="max-h-[80vh]">
-                        <LicenseTemplate ref={printableRef} license={selectedLicenseForView} registration={fullSelectedRegistration} />
+                        <LicenseTemplate ref={printableRef} license={selectedLicenseForView} registration={fullSelectedRegistration} inspection={fullSelectedInspection} />
                     </ScrollArea>
                     <div className="flex justify-end gap-2 pt-4 no-print">
                         <Button onClick={handleViewInNewWindow} variant="outline"><ExternalLink className="mr-2 h-4 w-4"/>View in New Window</Button>
