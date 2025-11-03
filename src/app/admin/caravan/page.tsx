@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PlusCircle, MoreHorizontal, Edit, Trash2, Check, X, Wallet, Award, Ship, FileText, Upload, Save, ArrowLeft, Receipt, CalendarIcon } from "lucide-react";
 import { useTranslation } from "@/contexts/language-context";
 import { useState, useEffect, useMemo, useRef } from "react";
-import { collection, onSnapshot, addDoc, doc, updateDoc, deleteDoc, query, orderBy, setDoc, getDoc } from "firebase/firestore";
+import { collection, onSnapshot, addDoc, doc, updateDoc, deleteDoc, query, orderBy, setDoc, getDoc, where, getDocs } from "firebase/firestore";
 import { db, storage } from "@/lib/firebase";
 import { Registration, AuditLogAction, Fisherfolk, Inspection, Payment, License, Checklist, FeeSummary, feeCategories } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
