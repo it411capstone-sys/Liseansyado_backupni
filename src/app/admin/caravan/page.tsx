@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { Button } from "@/components/ui/button";
@@ -662,6 +661,9 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
                 {/* Dialog for E-License */}
                 <Dialog open={isViewingLicense} onOpenChange={setIsViewingLicense}>
                     <DialogContent className="max-w-4xl p-0">
+                         <DialogHeader className="p-6 pb-0">
+                            <DialogTitle>E-License</DialogTitle>
+                        </DialogHeader>
                         <ScrollArea className="max-h-[90vh]">
                             <LicenseTemplate ref={printableLicenseRef} license={issuedLicense} registration={registration!} inspection={inspection} />
                         </ScrollArea>
@@ -674,6 +676,9 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
                 {/* Dialog for QR Code */}
                 <Dialog open={isViewingQr} onOpenChange={setIsViewingQr}>
                     <DialogContent className="max-w-sm">
+                        <DialogHeader>
+                            <DialogTitle>Registration QR Code</DialogTitle>
+                        </DialogHeader>
                          <div ref={printableQrRef}>
                             <div className="bg-white p-6 rounded-lg shadow-md text-black">
                                 <h2 className="text-2xl font-bold text-center tracking-wider">SCAN HERE</h2>
