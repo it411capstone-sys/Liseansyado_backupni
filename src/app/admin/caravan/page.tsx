@@ -191,7 +191,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
             setFeeSummary(null);
             setIssuedLicense(null);
         }
-    }, [initialRegistration, initialStepFromProp]);
+    }, [initialRegistration, initialStepFromProp, open]);
     
      useEffect(() => {
         if (registration && registration !== initialRegistration) {
@@ -200,8 +200,19 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
     }, [registration, initialRegistration]);
 
     useEffect(() => {
-        if (currentStep === 'license' && registration && !issuedLicense && registration.status !== 'Licensed') {
-            handleIssueLicense();
+        async function fetchLicenseAndTransition(reg: Registration) {
+            const q = query(collection(db, 'caravan_licenses'), where('registrationId', '==', reg.id));
+            const querySnapshot = await getDocs(q);
+            if (!querySnapshot.empty) {
+                const licenseDoc = querySnapshot.docs[0];
+                setIssuedLicense({ id: licenseDoc.id, ...licenseDoc.data() } as License);
+            } else if (reg.status === 'Paid') {
+                await handleIssueLicense();
+            }
+        }
+
+        if (currentStep === 'license' && registration && !issuedLicense) {
+            fetchLicenseAndTransition(registration);
         }
     }, [currentStep, registration, issuedLicense]);
 
@@ -321,7 +332,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
         try {
             const photoUploads = photos.map(async (photo) => {
                 const compressedPhoto = await compressImage(photo);
-                const photoRef = ref(storage, `inspections/${registration.id}/${compressedPhoto.name}`);
+                const photoRef = ref(storage, `caravan_receipts/${registration.id}/${compressedPhoto.name}`);
                 await uploadBytes(photoRef, compressedPhoto);
                 const url = await getDownloadURL(photoRef);
                 return { name: compressedPhoto.name, url };
@@ -385,19 +396,17 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
                 receiptUrl = await getDownloadURL(photoRef);
             }
             
-            const paymentDetails = {
-                orNumber: orNumber,
-                date: new Date().toISOString(),
-                receiptUrl: receiptUrl,
-            };
-            
             const updates: Partial<Registration> & { paymentDetails?: any } = {
                 status: 'Paid',
                 history: [...registration.history, { action: 'Payment Verified', date: new Date().toISOString(), actor: userData.displayName }],
             };
             
             if (orNumber || receiptUrl) {
-                updates.paymentDetails = paymentDetails;
+                updates.paymentDetails = {
+                    orNumber: orNumber,
+                    date: new Date().toISOString(),
+                    receiptUrl: receiptUrl,
+                };
             }
 
             await updateDoc(doc(db, "caravan", registration.id), updates);
@@ -417,7 +426,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
         if (!user || !userData || !registration || issuedLicense) return;
         setIsSubmitting(true);
         try {
-            const licenseId = `LIC-CARAVAN-${registration.id.replace(/-/g, '')}`;
+            const licenseId = `LIC-CARAVAN-${registration.id.replace(/[^a-zA-Z0-9]/g, '')}`;
             const newLicense: License = {
                 id: licenseId,
                 registrationId: registration.id,
