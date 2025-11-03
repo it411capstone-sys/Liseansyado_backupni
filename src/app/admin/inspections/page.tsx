@@ -192,6 +192,37 @@ function AdminInspectionsPageContent() {
     
         return () => unsubRegistrations();
     }, []);
+    
+    useEffect(() => {
+        if (allRegistrations.find(r => r.id === selectedInspectionToConduct?.registrationId)?.type === 'Vessel') {
+            const { length, breadth, depth, vesselType } = editableRegDetails;
+            const L = parseFloat(length || '0');
+            const B = parseFloat(breadth || '0');
+            const D = parseFloat(depth || '0');
+
+            if (L > 0 && B > 0 && D > 0) {
+                let constant = 0.5; // Default for simple boats
+                const type = vesselType?.toLowerCase() || '';
+                if (type.includes('power') || type.includes('motor')) {
+                    constant = 0.67;
+                } else if (type.includes('sail') && type.includes('keel')) {
+                    constant = 0.375;
+                } else if (type.includes('sail')) {
+                    constant = 0.5;
+                }
+
+                const gt = (constant * L * B * D) / 100;
+                setEditableRegDetails(prev => ({ ...prev, grossTonnage: gt.toFixed(2) }));
+            }
+        }
+    }, [
+        editableRegDetails.length, 
+        editableRegDetails.breadth, 
+        editableRegDetails.depth, 
+        editableRegDetails.vesselType,
+        allRegistrations,
+        selectedInspectionToConduct
+    ]);
 
     const scheduledInspections = useMemo(() => 
         inspections.filter(i => i.status === 'Scheduled'), 
@@ -304,7 +335,7 @@ function AdminInspectionsPageContent() {
                     gearType: registration.gearType,
                 };
                 
-                if (isVessel) {
+                if (isVessel && registration.vesselDetails) {
                     const details = registration.vesselDetails.split(', ').reduce((acc, detail) => {
                       const [key, value] = detail.split(': ');
                       if (key && value) {
@@ -321,7 +352,7 @@ function AdminInspectionsPageContent() {
                     initialDetails.length = details.l;
                     initialDetails.breadth = details.b;
                     initialDetails.depth = details.d;
-                } else {
+                } else if (!isVessel && registration.fishingGearDetails) {
                     const details = registration.fishingGearDetails.split(', Specs: ');
                     initialDetails.specifications = details[1] || '';
                 }
@@ -752,7 +783,7 @@ function AdminInspectionsPageContent() {
                                              <div className="grid md:grid-cols-4 gap-4">
                                                 <div className="space-y-2">
                                                     <Label htmlFor="grossTonnage">Gross Tonnage</Label>
-                                                    <Input name="grossTonnage" value={editableRegDetails.grossTonnage || ''} onChange={handleRegDetailChange} />
+                                                    <Input name="grossTonnage" value={editableRegDetails.grossTonnage || ''} onChange={handleRegDetailChange} readOnly />
                                                 </div>
                                                 <div className="space-y-2">
                                                     <Label htmlFor="length">Length</Label>
@@ -1103,3 +1134,4 @@ export default function AdminInspectionsPage() {
         </Suspense>
     );
 }
+
