@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PlusCircle, MoreHorizontal, Edit, Trash2, Check, X, Wallet, Award, Ship, FileText, Upload, Save, ArrowLeft, Receipt, CalendarIcon } from "lucide-react";
 import { useTranslation } from "@/contexts/language-context";
 import { useState, useEffect, useMemo, useRef } from "react";
-import { collection, onSnapshot, addDoc, doc, updateDoc, deleteDoc, query, orderBy, setDoc } from "firebase/firestore";
+import { collection, onSnapshot, addDoc, doc, updateDoc, deleteDoc, query, orderBy, setDoc, getDoc } from "firebase/firestore";
 import { db, storage } from "@/lib/firebase";
 import { Registration, AuditLogAction, Fisherfolk, Inspection, Payment, License, Checklist, FeeSummary, feeCategories } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
@@ -85,6 +85,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
     const [regStep, setRegStep] = useState(1);
 
     // Inspection State
+    const [inspection, setInspection] = useState<Inspection | null>(null);
     const [inspectionDate, setInspectionDate] = useState<Date>();
     const [checklist, setChecklist] = useState<Checklist>({ noIllegalMods: false });
     const [inspectorNotes, setInspectorNotes] = useState('');
@@ -92,20 +93,47 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [inspectorName, setInspectorName] = useState("");
     const [feeSummary, setFeeSummary] = useState<FeeSummary | null>(null);
+    const [isEditingRegDetails, setIsEditingRegDetails] = useState(false);
+    const [editableRegDetails, setEditableRegDetails] = useState<Partial<Registration>>({});
     
+    // Fee Calculation State
+    const [selectedFees, setSelectedFees] = useState<Record<string, boolean>>({});
+    const [feeQuantities, setFeeQuantities] = useState<Record<string, number>>({});
+    const [totalFee, setTotalFee] = useState(0);
+    const [feeView, setFeeView] = useState<'selection' | 'summary'>('selection');
+
     // Payment State
     const [orNumber, setOrNumber] = useState('');
     const [receiptPhoto, setReceiptPhoto] = useState<File | null>(null);
     const receiptFileRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
+        const fetchInspection = async (regId: string) => {
+            const q = query(collection(db, 'inspections'), where('registrationId', '==', regId));
+            const querySnapshot = await getDocs(q);
+            if (!querySnapshot.empty) {
+                const inspectionDoc = querySnapshot.docs[0];
+                const inspData = {id: inspectionDoc.id, ...inspectionDoc.data()} as Inspection;
+                setInspection(inspData);
+                setFeeSummary(inspData.feeSummary || null);
+            } else {
+                 setInspection(null);
+                 setFeeSummary(null);
+            }
+        };
+
         setRegistration(initialRegistration);
         if (initialRegistration) {
             setCurrentStep(getStepFromStatus(initialRegistration.status));
+            setEditableRegDetails(initialRegistration);
+            fetchInspection(initialRegistration.id);
         } else {
             setCurrentStep('register');
             setRegStep(1);
             setOwnerInfo(null);
+            setEditableRegDetails({});
+            setInspection(null);
+            setFeeSummary(null);
         }
     }, [initialRegistration]);
 
@@ -118,6 +146,103 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
         setRegistration(newRegistration);
         setCurrentStep('inspect');
     }
+    
+    // --- Inspection Handlers ---
+
+    const handleSaveRegistrationDetails = async () => {
+        if (!registration) return;
+        const regRef = doc(db, "caravan", registration.id);
+        
+        let updatedRegData: Partial<Registration> = { ...editableRegDetails };
+        
+        const sanitizedData: { [key: string]: any } = {};
+        for (const key in updatedRegData) {
+            if (updatedRegData[key as keyof typeof updatedRegData] !== undefined) {
+                sanitizedData[key] = updatedRegData[key as keyof typeof updatedRegData];
+            } else {
+                sanitizedData[key] = ''; 
+            }
+        }
+        
+        try {
+            await updateDoc(regRef, sanitizedData);
+            setRegistration(prev => prev ? {...prev, ...sanitizedData} : null);
+            toast({
+                title: "Registration Details Saved",
+                description: `Changes for ${registration.id} have been saved.`,
+            });
+            setIsEditingRegDetails(false);
+        } catch (error) {
+            console.error("Error saving registration details: ", error);
+            toast({ variant: "destructive", title: "Error", description: "Could not save registration details." });
+        }
+    };
+    
+    const handleRegDetailChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        const { name, value } = e.target;
+        setEditableRegDetails(prev => ({ ...prev, [name]: value }));
+    };
+
+    const calculateTotalFee = (currentSelectedFees: Record<string, boolean>, currentQuantities: Record<string, number>) => {
+        let total = 0;
+        const allFees = Object.values(feeCategories).flat();
+        for (const key in currentSelectedFees) {
+            if (currentSelectedFees[key]) {
+                const feeItem = allFees.find(item => item.item === key);
+                if (feeItem) {
+                    if (feeItem.hasQuantity) {
+                        total += feeItem.fee * (currentQuantities[key] || 1);
+                    } else {
+                        total += feeItem.fee;
+                    }
+                }
+            }
+        }
+        setTotalFee(total);
+    };
+
+    const handleFeeSelection = (item: string, isSelected: boolean) => {
+        const newSelected = { ...selectedFees, [item]: isSelected };
+        setSelectedFees(newSelected);
+        calculateTotalFee(newSelected, feeQuantities);
+    };
+
+    const handleQuantityChange = (item: string, quantity: string) => {
+        const numQuantity = Number(quantity) || 1;
+        const newQuantities = { ...feeQuantities, [item]: numQuantity };
+        setFeeQuantities(newQuantities);
+        calculateTotalFee(selectedFees, newQuantities);
+    };
+
+    const handleSubmitFees = () => {
+        const allFeeItems = Object.values(feeCategories).flat();
+        const summary: FeeSummary = {
+            items: allFeeItems
+                .filter(item => selectedFees[item.item])
+                .map(item => ({
+                    ...item,
+                    quantity: feeQuantities[item.item] || 1,
+                })),
+            total: totalFee,
+        };
+        setFeeSummary(summary);
+        setFeeView('selection');
+        toast({ title: "Fees Calculated", description: `Total fee is Php ${summary.total.toFixed(2)}`});
+    };
+
+    const handleChecklistChange = (key: keyof typeof checklist, value: boolean) => {
+        setChecklist(prev => ({ ...prev, [key]: value }));
+    };
+
+    const handlePhotoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+        if (event.target.files) {
+            setPhotos(prev => [...prev, ...Array.from(event.target.files!)]);
+        }
+    };
+    
+    const removePhoto = (index: number) => {
+        setPhotos(prev => prev.filter((_, i) => i !== index));
+    };
 
     const handleInspectionSubmit = async () => {
         if (!user || !userData || !registration) return;
@@ -126,21 +251,48 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
         const newStatus: Registration['status'] = isCompliant ? 'Approved' : 'Rejected';
 
         try {
+            const photoUploads = photos.map(async (photo) => {
+                const compressedPhoto = await compressImage(photo);
+                const photoRef = ref(storage, `inspections/${registration.id}/${compressedPhoto.name}`);
+                await uploadBytes(photoRef, compressedPhoto);
+                return getDownloadURL(photoRef);
+            });
+            const uploadedPhotos = await Promise.all(photoUploads);
+
+            let inspectionId = inspection?.id;
+            const inspectionData = {
+                registrationId: registration.id,
+                vesselName: registration.vesselName || registration.gearType,
+                date: inspectionDate ? format(inspectionDate, 'yyyy-MM-dd') : null,
+                inspector: inspectorName,
+                notes: inspectorNotes,
+                checklist,
+                photos: uploadedPhotos,
+                feeSummary
+            };
+
+            if (inspectionId) {
+                await updateDoc(doc(db, 'inspections', inspectionId), inspectionData);
+            } else {
+                const newInspDoc = await addDoc(collection(db, 'inspections'), inspectionData);
+                inspectionId = newInspDoc.id;
+            }
+
             await updateDoc(doc(db, "caravan", registration.id), { 
                 status: newStatus,
                 history: [...registration.history, { action: `Inspection ${isCompliant ? 'Passed' : 'Failed'}`, date: new Date().toISOString(), actor: inspectorName || userData.displayName }],
-                inspectionDetails: {
-                    date: inspectionDate ? format(inspectionDate, 'yyyy-MM-dd') : null,
-                    inspector: inspectorName,
-                    notes: inspectorNotes,
-                    checklist,
-                    feeSummary
-                }
             });
+
             await createAuditLog(user.uid, userData.displayName, isCompliant ? 'ADMIN_INSPECTION_COMPLETED' : 'ADMIN_INSPECTION_FLAGGED', registration.id, { notes: inspectorNotes });
+            
             toast({ title: "Inspection Submitted", description: `Registration marked as ${newStatus}` });
             setRegistration(prev => prev ? {...prev, status: newStatus} : null);
-            setCurrentStep('pay');
+            
+            if (isCompliant) {
+                setCurrentStep('pay');
+            } else {
+                onOpenChange(false); // Close if rejected
+            }
         } catch (error) {
             toast({ variant: 'destructive', title: 'Error', description: "Could not submit inspection." });
         } finally {
@@ -148,6 +300,8 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
         }
     };
     
+    // --- Payment & License Handlers ---
+
     const handlePaymentSubmit = async () => {
         if (!user || !userData || !registration) return;
         setIsSubmitting(true);
@@ -206,19 +360,197 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
         }
     };
     
-    // This is a minimal version of the Inspection UI needed for the thought process. The full implementation will be more detailed.
-    const renderInspectionStep = () => (
+    // --- Render Functions ---
+
+    const renderInspectionStep = () => {
+        const isVessel = registration?.type === 'Vessel';
+        const isChecklistComplete = isVessel
+            ? checklist.vesselColor && checklist.maritimeClearance && checklist.coastGuardClearance && checklist.noIllegalMods
+            : checklist.gearRegulations && checklist.noIllegalMods;
+
+        return (
         <div className="space-y-4">
             <h3 className="font-semibold text-lg">Inspection for {registration?.vesselName || registration?.gearType}</h3>
-            {/* ... Full inspection form will be rendered here ... */}
-            <p>Inspection form goes here...</p>
+            
+            <div className="grid md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                    <Label htmlFor="inspector-name">{t("Inspector Name")}</Label>
+                    <Input id="inspector-name" placeholder="Enter inspector's name" value={inspectorName} onChange={(e) => setInspectorName(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                    <Label>{t("Date of Inspection")}</Label>
+                    <Popover>
+                        <PopoverTrigger asChild>
+                            <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !inspectionDate && "text-muted-foreground")}>
+                                <CalendarIcon className="mr-2 h-4 w-4" />
+                                {inspectionDate ? format(inspectionDate, "PPP") : <span>Pick a date</span>}
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0">
+                            <Calendar mode="single" selected={inspectionDate} onSelect={setInspectionDate} initialFocus />
+                        </PopoverContent>
+                    </Popover>
+                </div>
+            </div>
+
+            <Collapsible open={isEditingRegDetails} onOpenChange={setIsEditingRegDetails}>
+                <CollapsibleTrigger asChild>
+                    <Button variant="outline" className="w-full">
+                        <Edit className="mr-2 h-4 w-4"/> Edit Registration Details
+                    </Button>
+                </CollapsibleTrigger>
+                <CollapsibleContent className="space-y-4 pt-4">
+                    {registration?.type === 'Vessel' ? (
+                        <>
+                           {/* Vessel Edit Fields */}
+                           <div className="grid md:grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="vesselName">Vessel Name</Label>
+                                    <Input name="vesselName" value={editableRegDetails.vesselName || ''} onChange={handleRegDetailChange} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="vesselType">Vessel Type</Label>
+                                    <Input name="vesselType" value={editableRegDetails.vesselType || ''} onChange={handleRegDetailChange} />
+                                </div>
+                            </div>
+                        </>
+                    ) : (
+                         <>
+                            {/* Gear Edit Fields */}
+                            <div className="space-y-2">
+                                <Label htmlFor="gearType">Gear Type</Label>
+                                <Input name="gearType" value={editableRegDetails.gearType || ''} onChange={handleRegDetailChange} />
+                            </div>
+                            <div className="spacey-y-2">
+                                <Label htmlFor="specifications">Specifications</Label>
+                                <Textarea name="specifications" value={editableRegDetails.specifications || ''} onChange={handleRegDetailChange} />
+                            </div>
+                        </>
+                    )}
+                    <Button size="sm" className="w-full" onClick={handleSaveRegistrationDetails}>
+                        <Save className="mr-2 h-4 w-4"/> Save Details
+                    </Button>
+                </CollapsibleContent>
+            </Collapsible>
+
+            <div className="space-y-4 pt-4">
+                 <div>
+                    <h4 className="font-medium text-sm mb-2">{t("Compliance Checklist")}</h4>
+                    <div className="space-y-2">
+                       {isVessel ? (
+                           <>
+                                <div className="flex items-center space-x-2"><Checkbox id="vesselColor" checked={checklist.vesselColor} onCheckedChange={(c) => handleChecklistChange('vesselColor', !!c)} /><Label htmlFor="vesselColor">Vessel follows standard color</Label></div>
+                                <div className="flex items-center space-x-2"><Checkbox id="maritimeClearance" checked={checklist.maritimeClearance} onCheckedChange={(c) => handleChecklistChange('maritimeClearance', !!c)} /><Label htmlFor="maritimeClearance">Maritime Clearance presented</Label></div>
+                                <div className="flex items-center space-x-2"><Checkbox id="coastGuardClearance" checked={checklist.coastGuardClearance} onCheckedChange={(c) => handleChecklistChange('coastGuardClearance', !!c)} /><Label htmlFor="coastGuardClearance">Coast Guard Clearance presented</Label></div>
+                           </>
+                       ) : (
+                           <div className="flex items-center space-x-2"><Checkbox id="gearRegulations" checked={checklist.gearRegulations} onCheckedChange={(c) => handleChecklistChange('gearRegulations', !!c)} /><Label htmlFor="gearRegulations">Gear follows standard regulations</Label></div>
+                       )}
+                       <div className="flex items-center space-x-2"><Checkbox id="noIllegalMods" checked={checklist.noIllegalMods} onCheckedChange={(c) => handleChecklistChange('noIllegalMods', !!c)} /><Label htmlFor="noIllegalMods">No illegal modifications found</Label></div>
+                    </div>
+                </div>
+                <div>
+                    <Label htmlFor="inspector-notes">{t("Inspector Notes")}</Label>
+                    <Textarea id="inspector-notes" placeholder={t("Type your notes here...")} value={inspectorNotes} onChange={(e) => setInspectorNotes(e.target.value)} />
+                </div>
+                 <div>
+                    <input type="file" multiple accept="image/*" ref={fileInputRef} onChange={handlePhotoUpload} className="hidden" />
+                    <Button variant="outline" type="button" className="w-full" onClick={() => fileInputRef.current?.click()}>
+                        <Upload className="mr-2 h-4 w-4" /> {t("Upload Photos")}
+                    </Button>
+                    {photos.length > 0 && (
+                        <div className="mt-4 grid grid-cols-2 gap-2">
+                            {photos.map((photo, index) => (
+                                <div key={index} className="relative group">
+                                    <Image src={URL.createObjectURL(photo)} alt={`preview ${index}`} width={100} height={100} className="w-full h-auto rounded-md object-cover"/>
+                                    <Button variant="destructive" size="icon" className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100" onClick={() => removePhoto(index)}>
+                                        <X className="h-4 w-4" />
+                                    </Button>
+                                    <p className="text-xs text-muted-foreground truncate mt-1">{photo.name}</p>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {isChecklistComplete && (
+                <Collapsible>
+                    <CollapsibleTrigger asChild>
+                        <Button variant="secondary" className="w-full"><Receipt className="mr-2 h-4 w-4" /> Fees Guideline</Button>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="p-4 space-y-4">
+                         <ScrollArea className="max-h-[300px] p-1">
+                            <div className="space-y-6 p-1">
+                                {Object.entries({
+                                    "VESSELS REGISTRATION FEE": feeCategories.vessels,
+                                    "CERTIFICATES": feeCategories.certificates,
+                                    "LICENSE FEE: Nets": feeCategories.nets,
+                                    "LICENSE FEE: Other Gears": feeCategories.otherGears,
+                                    "LICENSE FEE: Traps": feeCategories.traps,
+                                    "LICENSE FEE: Hook and Line": feeCategories.hookAndLine,
+                                }).map(([category, items]) => (
+                                <div key={category}>
+                                    <h4 className="font-bold mb-2">{category}</h4>
+                                    <div className="divide-y">
+                                    {items.map(item => (
+                                        <div key={item.item} className="grid grid-cols-[auto,1fr,auto] items-center gap-x-4 p-2">
+                                            <Checkbox id={item.item} checked={selectedFees[item.item]} onCheckedChange={(c) => handleFeeSelection(item.item, !!c)} />
+                                            <Label htmlFor={item.item}>{item.item}</Label>
+                                            <span>Php {item.fee.toFixed(2)}</span>
+                                        </div>
+                                    ))}
+                                    </div>
+                                </div>
+                                ))}
+                            </div>
+                        </ScrollArea>
+                        <div className="flex justify-between items-center p-4 border-t">
+                            <div className="font-bold text-lg"><span>TOTAL: </span><span>Php {totalFee.toFixed(2)}</span></div>
+                            <Button onClick={handleSubmitFees}>Submit Fees</Button>
+                        </div>
+                    </CollapsibleContent>
+                </Collapsible>
+            )}
+
+            {feeSummary && (
+                <Card>
+                    <CardHeader><CardTitle>Fee Summary</CardTitle></CardHeader>
+                    <CardContent>
+                        {feeSummary.items.map(item => <p key={item.item}>{item.item}: Php {item.fee * item.quantity}</p>)}
+                        <Separator className="my-2"/>
+                        <p className="font-bold">Total: Php {feeSummary.total.toFixed(2)}</p>
+                    </CardContent>
+                </Card>
+            )}
+            
             <Button onClick={handleInspectionSubmit} disabled={isSubmitting}>Proceed to Payment</Button>
         </div>
-    );
+        );
+    }
      const renderPaymentStep = () => (
         <div className="space-y-4">
             <h3 className="font-semibold text-lg">Payment Verification</h3>
-            <p>Payment form goes here...</p>
+            
+            {feeSummary && (
+                <Card>
+                    <CardHeader><CardTitle>Fee Summary</CardTitle></CardHeader>
+                    <CardContent>
+                        {feeSummary.items.map(item => <p key={item.item}>{item.item}: Php {item.fee * item.quantity}</p>)}
+                        <Separator className="my-2"/>
+                        <p className="font-bold">Total: Php {feeSummary.total.toFixed(2)}</p>
+                    </CardContent>
+                </Card>
+            )}
+            
+            <div className="space-y-2">
+                <Label htmlFor="orNumber">OR Number</Label>
+                <Input id="orNumber" value={orNumber} onChange={(e) => setOrNumber(e.target.value)} />
+            </div>
+             <div className="space-y-2">
+                <Label htmlFor="receiptPhoto">Receipt Photo (Optional)</Label>
+                <Input id="receiptPhoto" type="file" ref={receiptFileRef} onChange={(e) => setReceiptPhoto(e.target.files?.[0] || null)} />
+            </div>
             <Button onClick={handlePaymentSubmit} disabled={isSubmitting}>Proceed to License</Button>
         </div>
     );
