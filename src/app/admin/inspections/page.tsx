@@ -122,10 +122,10 @@ function AdminInspectionsPageContent() {
     const [allRegistrations, setAllRegistrations] = useState<Registration[]>([]);
     const [selectedInspectionToConduct, setSelectedInspectionToConduct] = useState<Inspection | null>(null);
     const [checklist, setChecklist] = useState<Checklist>({
-        vesselMatch: false,
-        gearMatch: false,
-        profileUpToDate: false,
-        safetyAdequate: false,
+        vesselColor: false,
+        maritimeClearance: false,
+        coastGuardClearance: false,
+        gearRegulations: false,
         noIllegalMods: false,
     });
     const [inspectorNotes, setInspectorNotes] = useState("");
@@ -314,8 +314,8 @@ function AdminInspectionsPageContent() {
         }
     };
 
-    const handleChecklistChange = (key: keyof typeof checklist) => {
-        setChecklist(prev => ({ ...prev, [key]: !prev[key] }));
+    const handleChecklistChange = (key: keyof typeof checklist, value: boolean) => {
+        setChecklist(prev => ({ ...prev, [key]: value }));
     };
     
     const handleSelectInspectionToConduct = (inspectionId: string) => {
@@ -323,51 +323,50 @@ function AdminInspectionsPageContent() {
         if (inspection) {
             setSelectedInspectionToConduct(inspection);
             setInspectorName(inspection.inspector === "Not Assigned" ? "" : inspection.inspector);
-            setChecklist(inspection.checklist || { vesselMatch: false, gearMatch: false, profileUpToDate: false, safetyAdequate: false, noIllegalMods: false });
+            setChecklist(inspection.checklist || { noIllegalMods: false });
             setInspectorNotes(inspection.inspectorNotes || "");
             setPhotos([]);
             setSubmittedFeeSummary(inspection.feeSummary || null);
 
             const registration = allRegistrations.find(r => r.id === inspection.registrationId);
             if(registration) {
-                const isVessel = registration.type === 'Vessel';
-                const initialDetails: Partial<Registration> = {
+                setEditableRegDetails({
                     vesselName: registration.vesselName,
                     gearType: registration.gearType,
-                };
-                
-                if (isVessel && registration.vesselDetails) {
-                    const details = registration.vesselDetails.split(', ').reduce((acc, detail) => {
-                      const [key, value] = detail.split(': ');
-                      if (key && value) {
-                          const camelCaseKey = key.toLowerCase().replace(/ \w/g, c => c.toUpperCase().slice(1)).replace(/[^a-zA-Z0-9]/g, '');
-                          (acc as any)[camelCaseKey] = value;
-                      }
-                      return acc;
-                    }, {} as any);
-                    initialDetails.vesselType = details.type;
-                    initialDetails.horsePower = details.hp;
-                    initialDetails.engineMake = details.make;
-                    initialDetails.engineSerialNumber = details.sn;
-                    initialDetails.grossTonnage = details.gt;
-                    initialDetails.length = details.l;
-                    initialDetails.breadth = details.b;
-                    initialDetails.depth = details.d;
-                } else if (!isVessel && registration.fishingGearDetails) {
-                    const details = registration.fishingGearDetails.split(', Specs: ');
-                    initialDetails.specifications = details[1] || '';
-                }
-                
-                setEditableRegDetails(initialDetails);
+                    vesselType: registration.vesselType,
+                    horsePower: registration.horsePower,
+                    engineMake: registration.engineMake,
+                    engineSerialNumber: registration.engineSerialNumber,
+                    grossTonnage: registration.grossTonnage,
+                    length: registration.length,
+                    breadth: registration.breadth,
+                    depth: registration.depth,
+                    placeBuilt: registration.placeBuilt,
+                    materialUsed: registration.materialUsed,
+                    homePort: registration.homePort,
+                    mfvrNo: registration.mfvrNo,
+                    ssensNo: registration.ssensNo,
+                    mgClearanceNo: registration.mgClearanceNo,
+                    specifications: registration.specifications,
+                });
             }
         }
     };
 
-    const checklistItems = [
-        { id: 'vesselMatch', label: "Vessel details match records" },
-        { id: 'gearMatch', label: "Gear details match records" },
-        { id: 'profileUpToDate', label: "Fisherman profile is up-to-date" },
-        { id: 'safetyAdequate', label: "Safety equipment is adequate" },
+    const currentRegistration = useMemo(() => {
+        return allRegistrations.find(r => r.id === selectedInspectionToConduct?.registrationId);
+    }, [selectedInspectionToConduct, allRegistrations]);
+
+
+    const vesselChecklistItems = [
+        { id: 'vesselColor', label: "Vessel follows standard color (white body, yellow waterline)" },
+        { id: 'maritimeClearance', label: "Maritime Clearance presented" },
+        { id: 'coastGuardClearance', label: "Coast Guard Clearance presented" },
+        { id: 'noIllegalMods', label: "No illegal modifications found" }
+    ] as const;
+    
+    const gearChecklistItems = [
+        { id: 'gearRegulations', label: "Gear/s follow/s standard regulations" },
         { id: 'noIllegalMods', label: "No illegal modifications found" }
     ] as const;
 
@@ -410,7 +409,7 @@ function AdminInspectionsPageContent() {
 
         let updatedRegData: Partial<Registration> = { ...editableRegDetails };
         if (registration.type === 'Vessel') {
-            updatedRegData.vesselDetails = `Name: ${editableRegDetails.vesselName}, Type: ${editableRegDetails.vesselType}, HP: ${editableRegDetails.horsePower}, Make: ${editableRegDetails.engineMake}, S/N: ${editableRegDetails.engineSerialNumber}, GT: ${editableRegDetails.grossTonnage}, L: ${editableRegDetails.length}, B: ${editableRegDetails.breadth}, D: ${editableRegDetails.depth}`;
+            updatedRegData.vesselDetails = `Name: ${editableRegDetails.vesselName}, Type: ${editableRegDetails.vesselType}, HP: ${editableRegDetails.horsePower}, Make: ${editableRegDetails.engineMake}, S/N: ${editableRegDetails.engineSerialNumber}, GT: ${editableRegDetails.grossTonnage}, L: ${editableRegDetails.length}, B: ${editableRegDetails.breadth}, D: ${editableRegDetails.depth}, Place Built: ${editableRegDetails.placeBuilt}, Material: ${editableRegDetails.materialUsed}, Home Port: ${editableRegDetails.homePort}, MFVR NO: ${editableRegDetails.mfvrNo}, SSENS NO: ${editableRegDetails.ssensNo}, MG Clearance NO: ${editableRegDetails.mgClearanceNo}`;
         } else {
             updatedRegData.fishingGearDetails = `Type: ${editableRegDetails.gearType}, Specs: ${editableRegDetails.specifications}`;
         }
@@ -494,7 +493,7 @@ function AdminInspectionsPageContent() {
             setInspectorNotes("");
             setPhotos([]);
             setSubmittedFeeSummary(null);
-            setChecklist({ vesselMatch: false, gearMatch: false, profileUpToDate: false, safetyAdequate: false, noIllegalMods: false });
+            setChecklist({ noIllegalMods: false });
             setEditableRegDetails({});
 
         } catch (error) {
@@ -774,7 +773,7 @@ function AdminInspectionsPageContent() {
                                     </Button>
                                 </CollapsibleTrigger>
                                 <CollapsibleContent className="space-y-4 pt-4">
-                                    {allRegistrations.find(r => r.id === selectedInspectionToConduct.registrationId)?.type === 'Vessel' ? (
+                                    {currentRegistration?.type === 'Vessel' ? (
                                         <>
                                             <div className="grid md:grid-cols-2 gap-4">
                                                 <div className="space-y-2">
@@ -800,7 +799,7 @@ function AdminInspectionsPageContent() {
                                                     <Input name="engineSerialNumber" value={editableRegDetails.engineSerialNumber || ''} onChange={handleRegDetailChange} />
                                                 </div>
                                             </div>
-                                             <div className="grid md:grid-cols-4 gap-4">
+                                            <div className="grid md:grid-cols-4 gap-4">
                                                 <div className="space-y-2">
                                                     <Label htmlFor="grossTonnage">Gross Tonnage</Label>
                                                     <Input name="grossTonnage" value={editableRegDetails.grossTonnage || ''} onChange={handleRegDetailChange} readOnly />
@@ -816,6 +815,32 @@ function AdminInspectionsPageContent() {
                                                 <div className="space-y-2">
                                                     <Label htmlFor="depth">Depth</Label>
                                                     <Input name="depth" value={editableRegDetails.depth || ''} onChange={handleRegDetailChange} />
+                                                </div>
+                                            </div>
+                                             <div className="grid md:grid-cols-2 gap-4">
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="placeBuilt">Place Built</Label>
+                                                    <Input name="placeBuilt" value={editableRegDetails.placeBuilt || ''} onChange={handleRegDetailChange} />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="materialUsed">Material Used</Label>
+                                                    <Input name="materialUsed" value={editableRegDetails.materialUsed || ''} onChange={handleRegDetailChange} />
+                                                </div>
+                                                 <div className="space-y-2">
+                                                    <Label htmlFor="homePort">Home Port</Label>
+                                                    <Input name="homePort" value={editableRegDetails.homePort || ''} onChange={handleRegDetailChange} />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="mfvrNo">MFVR NO.</Label>
+                                                    <Input name="mfvrNo" value={editableRegDetails.mfvrNo || ''} onChange={handleRegDetailChange} />
+                                                </div>
+                                                 <div className="space-y-2">
+                                                    <Label htmlFor="ssensNo">SSENS NO.</Label>
+                                                    <Input name="ssensNo" value={editableRegDetails.ssensNo || ''} onChange={handleRegDetailChange} />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="mgClearanceNo">MG Clearance NO.</Label>
+                                                    <Input name="mgClearanceNo" value={editableRegDetails.mgClearanceNo || ''} onChange={handleRegDetailChange} />
                                                 </div>
                                             </div>
                                         </>
@@ -842,12 +867,24 @@ function AdminInspectionsPageContent() {
                                 <div>
                                     <h4 className="font-medium text-sm mb-2">{t("Compliance Checklist")}</h4>
                                     <div className="space-y-2">
-                                        {checklistItems.map(item => (
+                                        {currentRegistration?.type === 'Vessel' && vesselChecklistItems.map(item => (
                                             <div key={item.id} className="flex items-center space-x-2">
                                                 <Checkbox
                                                     id={item.id}
-                                                    checked={checklist[item.id]}
-                                                    onCheckedChange={() => handleChecklistChange(item.id)}
+                                                    checked={checklist[item.id as keyof Checklist] || false}
+                                                    onCheckedChange={(checked) => handleChecklistChange(item.id as keyof Checklist, !!checked)}
+                                                />
+                                                <Label htmlFor={item.id} className="text-sm font-normal">
+                                                    {t(item.label)}
+                                                </Label>
+                                            </div>
+                                        ))}
+                                        {currentRegistration?.type === 'Gear' && gearChecklistItems.map(item => (
+                                             <div key={item.id} className="flex items-center space-x-2">
+                                                <Checkbox
+                                                    id={item.id}
+                                                    checked={checklist[item.id as keyof Checklist] || false}
+                                                    onCheckedChange={(checked) => handleChecklistChange(item.id as keyof Checklist, !!checked)}
                                                 />
                                                 <Label htmlFor={item.id} className="text-sm font-normal">
                                                     {t(item.label)}
@@ -1076,11 +1113,11 @@ function AdminInspectionsPageContent() {
                 <div>
                     <h4 className="font-medium text-sm mb-2">{t("Compliance Checklist")}</h4>
                     <div className="space-y-2">
-                         {selectedInspectionForDetails?.checklist && checklistItems.map(item => (
+                         {selectedInspectionForDetails?.checklist && (currentRegistration?.type === 'Vessel' ? vesselChecklistItems : gearChecklistItems).map(item => (
                             <div key={item.id} className="flex items-center space-x-2">
                                 <Checkbox
                                     id={`view-${item.id}`}
-                                    checked={selectedInspectionForDetails.checklist![item.id]}
+                                    checked={selectedInspectionForDetails.checklist![item.id as keyof Checklist]}
                                     disabled
                                 />
                                 <Label htmlFor={`view-${item.id}`} className="text-sm font-normal">

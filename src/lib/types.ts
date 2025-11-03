@@ -1,10 +1,10 @@
 
 
 export type Checklist = {
-    vesselMatch: boolean;
-    gearMatch: boolean;
-    profileUpToDate: boolean;
-    safetyAdequate: boolean;
+    vesselColor?: boolean;
+    maritimeClearance?: boolean;
+    coastGuardClearance?: boolean;
+    gearRegulations?: boolean;
     noIllegalMods: boolean;
 };
 
@@ -87,6 +87,12 @@ export type Registration = {
   breadth?: string;
   depth?: string;
   specifications?: string;
+  placeBuilt?: string;
+  materialUsed?: string;
+  homePort?: string;
+  mfvrNo?: string;
+  ssensNo?: string;
+  mgClearanceNo?: string;
 };
 
 export type Feedback = {
@@ -116,11 +122,9 @@ export type VerificationSubmission = {
   fisherfolkId: string;
   dateSubmitted: string;
   fishRId: string;
-  boatRId: string;
   barangayCertUrl: string;
   cedulaUrl: string;
   fishRStatus: VerificationStatus;
-  boatRStatus: VerificationStatus;
   barangayCertStatus: VerificationStatus;
   cedulaStatus: VerificationStatus;
   rejectionReason?: string;
