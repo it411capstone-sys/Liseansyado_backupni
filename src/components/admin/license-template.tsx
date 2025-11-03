@@ -1,17 +1,19 @@
 
+
 'use client';
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { License } from "@/lib/types";
+import { License, Registration } from "@/lib/types";
 import Image from "next/image";
 import React, { useState, useEffect } from "react";
 import '@/app/print.css';
 
 interface LicenseTemplateProps {
     license: License;
+    registration: Registration;
 }
 
-export const LicenseTemplate = React.forwardRef<HTMLDivElement, LicenseTemplateProps>(({ license }, ref) => {
+export const LicenseTemplate = React.forwardRef<HTMLDivElement, LicenseTemplateProps>(({ license, registration }, ref) => {
     const [origin, setOrigin] = useState('');
 
     useEffect(() => {
@@ -52,46 +54,59 @@ export const LicenseTemplate = React.forwardRef<HTMLDivElement, LicenseTemplateP
                         )}
                     </div>
                     <div className="flex-1 space-y-2">
-                        <div className="space-y-1">
-                            <p className="text-xs font-bold uppercase">License Number</p>
-                            <p className="border bg-gray-50 p-2 text-sm rounded-md font-mono">{license.id}</p>
+                         <div className="grid grid-cols-2 gap-x-4">
+                            <div className="space-y-1">
+                                <p className="text-xs font-bold uppercase">License Number</p>
+                                <p className="border bg-gray-50 p-2 text-sm rounded-md font-mono">{license.id}</p>
+                            </div>
+                            <div className="space-y-1">
+                                <p className="text-xs font-bold uppercase">BoatR ID No.</p>
+                                <p className="border bg-gray-50 p-2 text-sm rounded-md font-mono">{registration.boatrVerified ? registration.fishermanProfile.replace('FishR No: ', '') : 'N/A'}</p>
+                            </div>
                         </div>
-                         <div className="space-y-1">
-                            <p className="text-xs font-bold uppercase">License Type</p>
-                            <p className="border bg-gray-50 p-2 text-sm rounded-md">{license.type}</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
-                    <div className="space-y-2">
-                         <div className="space-y-1">
-                            <p className="text-xs font-bold uppercase">Registration ID</p>
-                            <p className="border bg-gray-50 p-2 text-sm rounded-md font-mono">{license.registrationId}</p>
-                        </div>
-                         <div className="space-y-1">
-                            <p className="text-xs font-bold uppercase">Date Issued</p>
-                            <p className="border bg-gray-50 p-2 text-sm rounded-md">{license.issueDate}</p>
-                        </div>
-                         <div className="space-y-1">
-                            <p className="text-xs font-bold uppercase">Date of Expiry</p>
-                            <p className="border bg-gray-50 p-2 text-sm rounded-md text-red-600 font-semibold">{license.expiryDate}</p>
-                        </div>
-                    </div>
-                    <div className="space-y-2">
                          <div className="space-y-1">
                             <p className="text-xs font-bold uppercase">Issued To</p>
                             <p className="border bg-gray-50 p-2 text-sm rounded-md font-semibold">{license.name}</p>
                         </div>
-                         <div className="space-y-1">
-                            <p className="text-xs font-bold uppercase">Address</p>
-                            <p className="border bg-gray-50 p-2 text-sm rounded-md">{license.address || 'N/A'}</p>
-                        </div>
-                         <div className="space-y-1">
-                            <p className="text-xs font-bold uppercase">Contact Number</p>
-                            <p className="border bg-gray-50 p-2 text-sm rounded-md">{license.contact || 'N/A'}</p>
-                        </div>
                     </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                     {registration.type === 'Vessel' ? (
+                        <>
+                            <div className="space-y-1">
+                                <p><strong>Boat Name:</strong> {registration.vesselName}</p>
+                                <p><strong>Type of Vessel:</strong> {registration.vesselType}</p>
+                                <p><strong>Place Built:</strong> {registration.placeBuilt}</p>
+                                <p><strong>Material Used:</strong> {registration.materialUsed}</p>
+                                <p><strong>Engine Make:</strong> {registration.engineMake}</p>
+                                <p><strong>Engine Serial No.:</strong> {registration.engineSerialNumber}</p>
+                                <p><strong>MFVR No:</strong> {registration.mfvrNo}</p>
+                                <p><strong>SSENS No.:</strong> {registration.ssensNo}</p>
+                                <p><strong>MG Clearance No.:</strong> {registration.mgClearanceNo}</p>
+                                <p><strong>Home Port:</strong> {registration.homePort}</p>
+                            </div>
+                            <div className="space-y-1">
+                                <p><strong>Gross Tonnage:</strong> {registration.grossTonnage}</p>
+                                <p><strong>Length:</strong> {registration.length}</p>
+                                <p><strong>Breadth:</strong> {registration.breadth}</p>
+                                <p><strong>Depth:</strong> {registration.depth}</p>
+                                <p><strong>Date Issued:</strong> {license.issueDate}</p>
+                                <p><strong>Date of Expiry:</strong> {license.expiryDate}</p>
+                            </div>
+                        </>
+                    ) : (
+                         <>
+                            <div className="space-y-1">
+                                <p><strong>Gear Type:</strong> {registration.gearType}</p>
+                                <p><strong>Specifications:</strong> {registration.specifications}</p>
+                            </div>
+                             <div className="space-y-1">
+                                <p><strong>Date Issued:</strong> {license.issueDate}</p>
+                                <p><strong>Date of Expiry:</strong> {license.expiryDate}</p>
+                            </div>
+                        </>
+                    )}
                 </div>
             </div>
             

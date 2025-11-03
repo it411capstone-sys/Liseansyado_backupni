@@ -71,6 +71,11 @@ export default function AdminLicensesPage() {
     const printableRef = useRef<HTMLDivElement>(null);
     const qrPrintableRef = useRef<HTMLDivElement>(null);
 
+    const fullSelectedRegistration = useMemo(() => {
+        if (!selectedLicenseForView) return null;
+        return allRegistrations.find(r => r.id === selectedLicenseForView.registrationId);
+    }, [selectedLicenseForView, allRegistrations]);
+
     useEffect(() => {
         if (user && userData) {
             createAuditLog(user.uid, userData.displayName, 'ADMIN_PAGE_VIEW', 'licenses');
@@ -593,10 +598,10 @@ export default function AdminLicensesPage() {
                     {selectedLicenseForQr && "Registration QR Code"}
                 </DialogTitle>
             </DialogHeader>
-            {selectedLicenseForView && 
+            {selectedLicenseForView && fullSelectedRegistration &&
                 <>
                     <ScrollArea className="max-h-[80vh]">
-                        <LicenseTemplate ref={printableRef} license={selectedLicenseForView}/>
+                        <LicenseTemplate ref={printableRef} license={selectedLicenseForView} registration={fullSelectedRegistration} />
                     </ScrollArea>
                     <div className="flex justify-end gap-2 pt-4 no-print">
                         <Button onClick={handleViewInNewWindow} variant="outline"><ExternalLink className="mr-2 h-4 w-4"/>View in New Window</Button>
