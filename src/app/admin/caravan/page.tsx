@@ -201,17 +201,22 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
 
     useEffect(() => {
         async function fetchLicenseAndTransition(reg: Registration) {
-            const q = query(collection(db, 'caravan_licenses'), where('registrationId', '==', reg.id));
-            const querySnapshot = await getDocs(q);
-            if (!querySnapshot.empty) {
-                const licenseDoc = querySnapshot.docs[0];
-                setIssuedLicense({ id: licenseDoc.id, ...licenseDoc.data() } as License);
-            } else if (reg.status === 'Paid') {
-                await handleIssueLicense();
+            if (reg.status === 'Licensed' && !issuedLicense) {
+                const q = query(collection(db, 'caravan_licenses'), where('registrationId', '==', reg.id));
+                const querySnapshot = await getDocs(q);
+                if (!querySnapshot.empty) {
+                    const licenseDoc = querySnapshot.docs[0];
+                    setIssuedLicense({ id: licenseDoc.id, ...licenseDoc.data() } as License);
+                    return; // License exists, no need to issue
+                }
+            }
+    
+            if (reg.status === 'Paid' || (reg.status === 'Licensed' && !issuedLicense)) {
+                 await handleIssueLicense();
             }
         }
 
-        if (currentStep === 'license' && registration && !issuedLicense) {
+        if (currentStep === 'license' && registration) {
             fetchLicenseAndTransition(registration);
         }
     }, [currentStep, registration, issuedLicense]);
@@ -401,13 +406,11 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
                 history: [...registration.history, { action: 'Payment Verified', date: new Date().toISOString(), actor: userData.displayName }],
             };
             
-            if (orNumber || receiptUrl) {
-                updates.paymentDetails = {
-                    orNumber: orNumber,
-                    date: new Date().toISOString(),
-                    receiptUrl: receiptUrl,
-                };
-            }
+            updates.paymentDetails = {
+                orNumber: orNumber,
+                date: new Date().toISOString(),
+                receiptUrl: receiptUrl,
+            };
 
             await updateDoc(doc(db, "caravan", registration.id), updates);
             await createAuditLog(user.uid, userData.displayName, 'MAO_PAYMENT_VERIFIED', registration.id, { orNumber });
@@ -1069,52 +1072,6 @@ export default function AdminCaravanPage() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Issued Caravan Licenses</CardTitle>
-          <CardDescription>Licenses issued through the on-site caravan workflow.</CardDescription>
-        </CardHeader>
-        <CardContent>
-            <div className="rounded-md border">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Owner</TableHead>
-                            <TableHead>License ID</TableHead>
-                            <TableHead>Type</TableHead>
-                            <TableHead>Status</TableHead>
-                            <TableHead className="text-right">Actions</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {issuedLicenses.map((license) => (
-                             <TableRow key={license.id}>
-                                <TableCell className="font-medium">{license.name}</TableCell>
-                                <TableCell>{license.id}</TableCell>
-                                <TableCell>{license.type}</TableCell>
-                                <TableCell>
-                                     <Badge variant={getLicenseStatusBadgeVariant(license.status)}>
-                                        {t(license.status)}
-                                    </Badge>
-                                </TableCell>
-                                <TableCell className="text-right">
-                                    <Button variant="outline" size="sm">View</Button>
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                         {issuedLicenses.length === 0 && (
-                            <TableRow>
-                                <TableCell colSpan={5} className="h-24 text-center">
-                                    No licenses have been issued through the caravan workflow yet.
-                                </TableCell>
-                            </TableRow>
-                        )}
-                    </TableBody>
-                </Table>
-            </div>
-        </CardContent>
-      </Card>
-
       <WorkflowDialog 
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
@@ -1126,3 +1083,4 @@ export default function AdminCaravanPage() {
 }
 
     
+
