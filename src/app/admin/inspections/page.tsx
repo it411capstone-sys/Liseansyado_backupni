@@ -458,7 +458,15 @@ function AdminInspectionsPageContent() {
             return;
         }
 
-        const isCompliant = Object.values(checklist).every(item => item === true);
+        const registrationType = currentRegistration?.type;
+        let isCompliant = false;
+
+        if (registrationType === 'Vessel') {
+            isCompliant = vesselChecklistItems.every(item => checklist[item.id as keyof Checklist]);
+        } else if (registrationType === 'Gear') {
+            isCompliant = gearChecklistItems.every(item => checklist[item.id as keyof Checklist]);
+        }
+
 
         // Upload photos to Firebase Storage
         const photoUploads = photos.map(async (photo) => {
