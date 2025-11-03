@@ -5,7 +5,7 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, Edit, Trash2, Check, X, Wallet, Award, Ship, FileText, Upload, Save, ArrowLeft, Receipt, CalendarIcon, Eye, Printer, QrCode, ExternalLink } from "lucide-react";
+import { PlusCircle, MoreHorizontal, Edit, Trash2, Check, X, Wallet, Award, Ship, FileText, Upload, Save, ArrowLeft, Receipt, CalendarIcon, Eye, Printer, QrCode, ExternalLink, Loader2 } from "lucide-react";
 import { useTranslation } from "@/contexts/language-context";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { collection, onSnapshot, addDoc, doc, updateDoc, deleteDoc, query, orderBy, setDoc, getDoc, where, getDocs } from "firebase/firestore";
@@ -867,4 +867,3 @@ export default function AdminCaravanPage() {
     </div>
   );
 }
-
