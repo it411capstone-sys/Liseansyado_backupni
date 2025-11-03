@@ -65,8 +65,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           setLoading(false);
         }
       } else {
-        setUser(null);
-        setUserData(null);
+        if (user === null && auth.currentUser === null) {
+            setUser(null);
+            setUserData(null);
+        }
         setLoading(false);
       }
     });
