@@ -4,7 +4,7 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, Edit, Trash2, Check, X, Wallet, Award, Ship, FileText, Upload, Save, ArrowLeft, Receipt } from "lucide-react";
+import { PlusCircle, MoreHorizontal, Edit, Trash2, Check, X, Wallet, Award, Ship, FileText, Upload, Save, ArrowLeft, Receipt, CalendarIcon } from "lucide-react";
 import { useTranslation } from "@/contexts/language-context";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { collection, onSnapshot, addDoc, doc, updateDoc, deleteDoc, query, orderBy, setDoc } from "firebase/firestore";
@@ -38,6 +38,8 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 
 const createAuditLog = async (userId: string, userName: string, action: AuditLogAction, targetId: string, details?: any) => {
     try {
@@ -129,6 +131,7 @@ function WorkflowDialogs({ registration, onUpdate }: { registration: Registratio
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     // Inspection State
+    const [inspectionDate, setInspectionDate] = useState<Date>();
     const [checklist, setChecklist] = useState<Checklist>({ noIllegalMods: false });
     const [inspectorNotes, setInspectorNotes] = useState('');
     const [photos, setPhotos] = useState<File[]>([]);
@@ -138,6 +141,7 @@ function WorkflowDialogs({ registration, onUpdate }: { registration: Registratio
     
     // Fee Calculation State
     const [isFeeDialogOpen, setIsFeeDialogOpen] = useState(false);
+    const [feeSummary, setFeeSummary] = useState<FeeSummary | null>(null);
     const [selectedFees, setSelectedFees] = useState<Record<string, boolean>>({});
     const [feeQuantities, setFeeQuantities] = useState<Record<string, number>>({});
     const [totalFee, setTotalFee] = useState(0);
@@ -246,6 +250,19 @@ function WorkflowDialogs({ registration, onUpdate }: { registration: Registratio
         const newQuantities = { ...feeQuantities, [item]: numQuantity };
         setFeeQuantities(newQuantities);
         calculateTotalFee(selectedFees, newQuantities);
+    };
+    
+    const handleSubmitFees = () => {
+        const summary: FeeSummary = {
+            items: selectedFeeItems.map(item => ({
+                ...item,
+                quantity: feeQuantities[item.item] || 1
+            })),
+            total: totalFee,
+        };
+        setFeeSummary(summary);
+        setIsFeeDialogOpen(false); // Close the dialog
+        toast({ title: "Fees Calculated", description: `Total fee is Php ${totalFee.toFixed(2)}.` });
     };
 
     const handleInspectionSubmit = async () => {
@@ -404,7 +421,29 @@ function WorkflowDialogs({ registration, onUpdate }: { registration: Registratio
                     <ScrollArea className="max-h-[70vh] p-4">
                     <div className="space-y-4">
                         <Input placeholder="Inspector Name" value={inspectorName} onChange={e => setInspectorName(e.target.value)} />
-                        
+                        <Popover>
+                            <PopoverTrigger asChild>
+                                <Button
+                                variant={"outline"}
+                                className={cn(
+                                    "w-full justify-start text-left font-normal",
+                                    !inspectionDate && "text-muted-foreground"
+                                )}
+                                >
+                                <CalendarIcon className="mr-2 h-4 w-4" />
+                                {inspectionDate ? format(inspectionDate, "PPP") : <span>Pick a date</span>}
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0">
+                                <Calendar
+                                mode="single"
+                                selected={inspectionDate}
+                                onSelect={setInspectionDate}
+                                initialFocus
+                                />
+                            </PopoverContent>
+                        </Popover>
+
                         <Collapsible open={isEditingDetails} onOpenChange={setIsEditingDetails}>
                             <CollapsibleTrigger asChild>
                                 <Button variant="outline" className="w-full">
@@ -443,9 +482,12 @@ function WorkflowDialogs({ registration, onUpdate }: { registration: Registratio
 
                         <Textarea placeholder="Inspector notes..." value={inspectorNotes} onChange={e => setInspectorNotes(e.target.value)} />
                         
-                        <Button variant="outline" type="button" className="w-full" onClick={() => fileInputRef.current?.click()}>
-                            <Upload className="mr-2 h-4 w-4" /> {t("Upload Photos")}
-                        </Button>
+                        <div>
+                            <input type="file" multiple ref={fileInputRef} className="hidden" onChange={handlePhotoUpload} />
+                            <Button variant="outline" type="button" className="w-full" onClick={() => fileInputRef.current?.click()}>
+                                <Upload className="mr-2 h-4 w-4" /> {t("Upload Photos")}
+                            </Button>
+                        </div>
                         <div className="grid grid-cols-3 gap-2">
                             {photos.map((photo, index) => (
                                 <div key={index} className="relative group">
@@ -523,7 +565,7 @@ function WorkflowDialogs({ registration, onUpdate }: { registration: Registratio
                                         <Separator className="my-4"/><div className="flex justify-between items-center font-bold text-lg"><span>TOTAL:</span><span>Php {totalFee.toFixed(2)}</span></div>
                                         <div className="flex justify-end gap-2 mt-4">
                                             <Button variant="outline" onClick={() => setFeeView('selection')}><ArrowLeft className="mr-2 h-4 w-4"/> Back</Button>
-                                            <Button onClick={() => {}}>Submit Fees</Button>
+                                            <Button onClick={handleSubmitFees}>Submit Fees</Button>
                                         </div>
                                     </div>
                                 )}
@@ -714,5 +756,3 @@ export default function AdminCaravanPage() {
     </div>
   );
 }
-
-    
