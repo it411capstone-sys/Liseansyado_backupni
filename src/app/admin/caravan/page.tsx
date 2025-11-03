@@ -28,6 +28,7 @@ import Link from "next/link";
 import { RegistrationForm } from "@/components/fisherfolk/registration-form";
 import FisherfolkRegisterDetailsPage from "@/app/fisherfolk/register/details/page";
 import { z } from "zod";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 const createAuditLog = async (userId: string, userName: string, action: AuditLogAction, targetId: string, details?: any) => {
     try {
@@ -95,8 +96,10 @@ function CreateCaravanRegistrationDialog({ onRegistrationCreated }: { onRegistra
                 </Button>
             </DialogTrigger>
             <DialogContent className="max-w-4xl">
-                 {step === 1 && <RegistrationForm onNext={handleNext} />}
-                 {step === 2 && ownerInfo && <FisherfolkRegisterDetailsPage ownerInfo={ownerInfo} onBack={handleBack} />}
+                 <ScrollArea className="max-h-[80vh] p-6">
+                    {step === 1 && <RegistrationForm onNext={handleNext} />}
+                    {step === 2 && ownerInfo && <FisherfolkRegisterDetailsPage ownerInfo={ownerInfo} onBack={handleBack} />}
+                 </ScrollArea>
             </DialogContent>
         </Dialog>
     )
