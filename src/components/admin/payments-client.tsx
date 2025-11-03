@@ -497,7 +497,7 @@ export function PaymentsClient({ role }: { role: 'admin' | 'mto' }) {
                     {role === 'admin' && payment.mtoVerifiedStatus === 'verified' && payment.status === 'For Verification' && (
                       <AlertDialog>
                         <Separator />
-                        <div className="space-y-4 text-center">
+                        <div className="space-y-2 text-center">
                           <div className="space-y-2">
                             <Button
                               variant="default"
