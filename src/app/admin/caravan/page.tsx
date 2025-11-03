@@ -41,6 +41,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { LicenseTemplate } from "@/components/admin/license-template";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const createAuditLog = async (userId: string, userName: string, action: AuditLogAction, targetId: string, details?: any) => {
     try {
@@ -59,6 +60,13 @@ const createAuditLog = async (userId: string, userName: string, action: AuditLog
         console.error("Error writing audit log: ", error);
     }
 };
+
+const inspectorsList = [
+    { name: 'Inspector Dela Cruz', id: 'insp-001' },
+    { name: 'Inspector Reyes', id: 'insp-002' },
+    { name: 'Inspector Santos', id: 'insp-003' },
+    { name: 'Not Assigned', id: 'unassigned' },
+];
 
 type WorkflowStep = 'register' | 'inspect' | 'pay' | 'license' | 'viewRegistration' | 'viewReceipt';
 
@@ -186,7 +194,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
     }, [initialRegistration, initialStepFromProp]);
     
     useEffect(() => {
-        if (registration && !initialRegistration) {
+        if (registration && (registration !== initialRegistration)) {
              setEditableRegDetails(registration);
         }
     }, [registration, initialRegistration]);
@@ -379,7 +387,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
             const paymentDetails = {
                 orNumber: orNumber,
                 date: new Date().toISOString(),
-                receiptUrl: receiptUrl || undefined,
+                receiptUrl: receiptUrl,
             };
             
             const updates: Partial<Registration> & { paymentDetails?: any } = {
@@ -450,7 +458,16 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
             <div className="grid md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                     <Label htmlFor="inspector-name">{t("Inspector Name")}</Label>
-                    <Input id="inspector-name" placeholder="Enter inspector's name" value={inspectorName} onChange={(e) => setInspectorName(e.target.value)} />
+                    <Select onValueChange={setInspectorName} value={inspectorName}>
+                        <SelectTrigger id="inspector-name">
+                            <SelectValue placeholder="Assign Inspector" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {inspectorsList.map(inspector => (
+                                <SelectItem key={inspector.id} value={inspector.name}>{inspector.name}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
                 </div>
                 <div className="space-y-2">
                     <Label>{t("Date of Inspection")}</Label>
