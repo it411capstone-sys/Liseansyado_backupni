@@ -100,7 +100,6 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
     const [selectedFees, setSelectedFees] = useState<Record<string, boolean>>({});
     const [feeQuantities, setFeeQuantities] = useState<Record<string, number>>({});
     const [totalFee, setTotalFee] = useState(0);
-    const [feeView, setFeeView] = useState<'selection' | 'summary'>('selection');
 
     // Payment State
     const [orNumber, setOrNumber] = useState('');
@@ -226,7 +225,6 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
             total: totalFee,
         };
         setFeeSummary(summary);
-        setFeeView('selection');
         toast({ title: "Fees Calculated", description: `Total fee is Php ${summary.total.toFixed(2)}`});
     };
 
@@ -480,7 +478,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
                         <Button variant="secondary" className="w-full"><Receipt className="mr-2 h-4 w-4" /> Fees Guideline</Button>
                     </CollapsibleTrigger>
                     <CollapsibleContent className="p-4 space-y-4">
-                         <ScrollArea className="max-h-[300px] p-1">
+                         <ScrollArea className="max-h-[300px]">
                             <div className="space-y-6 p-1">
                                 {Object.entries({
                                     "VESSELS REGISTRATION FEE": feeCategories.vessels,
