@@ -143,11 +143,11 @@ export const LicenseTemplate = React.forwardRef<HTMLDivElement, LicenseTemplateP
                                 </div>
                                 <div className="mt-4">
                                     <p className="text-xs font-bold uppercase">Photos</p>
-                                    <div className="grid grid-cols-3 gap-2 mt-1">
+                                    <div className="grid grid-cols-2 gap-2 mt-1">
                                         {inspection?.photos && inspection.photos.length > 0 ? (
-                                            inspection.photos.slice(0, 3).map((photo, index) => (
+                                            inspection.photos.slice(0, 2).map((photo, index) => (
                                                 <div key={index} className="border p-1 rounded-md">
-                                                    <Image src={photo.url} alt={`Inspection photo ${index + 1}`} width={100} height={100} className="w-full h-auto object-cover"/>
+                                                    <Image src={photo.url} alt={`Inspection photo ${index + 1}`} width={150} height={150} className="w-full h-auto object-cover"/>
                                                 </div>
                                             ))
                                         ) : (
