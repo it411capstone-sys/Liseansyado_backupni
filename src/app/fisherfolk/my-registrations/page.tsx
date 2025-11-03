@@ -14,6 +14,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { db } from "@/lib/firebase";
 import { collection, query, where, onSnapshot, orderBy } from "firebase/firestore";
+import { Inspection } from "@/lib/types";
+import { format } from "date-fns";
 
 const REGISTRATIONS_PER_PAGE = 6;
 
@@ -23,6 +25,7 @@ export default function MyRegistrationsPage() {
     const { user, userData } = useAuth();
     const [allMyRegistrations, setAllMyRegistrations] = useState<Registration[]>([]);
     const [allRenewals, setAllRenewals] = useState<Registration[]>([]);
+    const [inspections, setInspections] = useState<Inspection[]>([]);
     
     const [selectedRegistration, setSelectedRegistration] = useState<Registration | null>(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -56,6 +59,21 @@ export default function MyRegistrationsPage() {
                     const combined = [...userRegs, ...renewalsData];
                     combined.sort((a, b) => new Date(b.registrationDate).getTime() - new Date(a.registrationDate).getTime());
                     setAllMyRegistrations(combined);
+
+                    // Fetch inspections for all registrations
+                    const regIds = combined.map(r => r.id);
+                    if (regIds.length > 0) {
+                        const insQuery = query(collection(db, "inspections"), where("registrationId", "in", regIds));
+                        const unsubInspections = onSnapshot(insQuery, (insSnapshot) => {
+                            const inspectionsData: Inspection[] = [];
+                            insSnapshot.forEach(doc => {
+                                const data = doc.data();
+                                inspectionsData.push({ id: doc.id, ...data, scheduledDate: data.scheduledDate.toDate() } as Inspection);
+                            });
+                            setInspections(inspectionsData);
+                        });
+                    }
+
                     setIsLoading(false);
                 });
                 
@@ -216,6 +234,18 @@ export default function MyRegistrationsPage() {
                              <p className="text-sm text-muted-foreground whitespace-pre-wrap">{selectedRegistration.fishingGearDetails}</p>
                         </div>
                     )}
+                    {(inspections.find(i => i.registrationId === selectedRegistration.id && i.status === 'Completed')) &&
+                        <>
+                            <Separator />
+                            <div>
+                                <h4 className="font-medium text-sm mb-2">{t("Inspection Details")}</h4>
+                                <div className="text-sm text-muted-foreground space-y-1">
+                                    <p><strong>{t("Inspected By")}:</strong> {inspections.find(i => i.registrationId === selectedRegistration.id && i.status === 'Completed')?.inspector}</p>
+                                    <p><strong>{t("Date Inspected")}:</strong> {format(inspections.find(i => i.registrationId === selectedRegistration.id && i.status === 'Completed')!.scheduledDate, 'PP')}</p>
+                                </div>
+                            </div>
+                        </>
+                    }
                 </div>
             </DialogContent>
         )}
