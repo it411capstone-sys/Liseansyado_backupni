@@ -4,7 +4,7 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, Edit, Trash2, Check, X, Wallet, Award, Ship, FileText, Upload, Save, ArrowLeft, Receipt, CalendarIcon, Eye, Printer, QrCode, ExternalLink, Loader2 } from "lucide-react";
+import { PlusCircle, MoreHorizontal, Edit, Trash2, Check, X, Wallet, Award, Ship, FileText, Upload, Save, ArrowLeft, Receipt, CalendarIcon, Eye, Printer, QrCode, ExternalLink, Loader2, ShieldX } from "lucide-react";
 import { useTranslation } from "@/contexts/language-context";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { collection, onSnapshot, addDoc, doc, updateDoc, deleteDoc, query, orderBy, setDoc, getDoc, where, getDocs } from "firebase/firestore";
@@ -361,7 +361,8 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open 
         if (!user || !userData || !registration) return;
         setIsSubmitting(true);
         
-        let receiptUrl: string | null = null;
+        let receiptUrl: string | undefined = undefined;
+
         try {
             if (receiptPhoto) {
                 const compressedPhoto = await compressImage(receiptPhoto);
@@ -770,7 +771,7 @@ export default function AdminCaravanPage() {
     return () => unsubscribe();
   }, []);
   
-  const handleDelete = async (registrationId: string) => {
+    const handleDelete = async (registrationId: string) => {
       if (!user || !userData) return;
       try {
           await deleteDoc(doc(db, "caravan", registrationId));
@@ -779,7 +780,26 @@ export default function AdminCaravanPage() {
       } catch (error) {
           toast({ variant: 'destructive', title: 'Error deleting registration' });
       }
-  }
+    }
+
+    const handleRevokeLicense = async (regId: string) => {
+        if (!user || !userData) return;
+        const licenseQuery = query(collection(db, "licenses"), where("registrationId", "==", regId));
+        const licenseSnapshot = await getDocs(licenseQuery);
+        if (licenseSnapshot.empty) {
+            toast({ variant: "destructive", title: "License Not Found" });
+            return;
+        }
+        const licenseDoc = licenseSnapshot.docs[0];
+        try {
+            await updateDoc(doc(db, "licenses", licenseDoc.id), { status: 'Revoked' });
+            await updateDoc(doc(db, "caravan", regId), { status: 'Rejected' });
+            await createAuditLog(user.uid, userData.displayName, 'ADMIN_LICENSE_REVOKED', licenseDoc.id, { context: 'caravan' });
+            toast({ title: "License Revoked" });
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Error revoking license' });
+        }
+    }
   
     const getStatusBadgeVariant = (status: Registration['status']) => {
         switch (status) {
@@ -845,9 +865,55 @@ export default function AdminCaravanPage() {
                                     </Badge>
                                 </TableCell>
                                 <TableCell className="text-right">
-                                    <Button size="sm" variant="outline">
-                                        Resume
-                                    </Button>
+                                    {reg.status === 'Licensed' ? (
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <Button size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={(e) => e.stopPropagation()}>
+                                                    <MoreHorizontal className="h-4 w-4" />
+                                                </Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end">
+                                                <DropdownMenuItem onSelect={() => handleOpenExistingDialog(reg)}>
+                                                    <FileText className="mr-2 h-4 w-4" /> View Registration
+                                                </DropdownMenuItem>
+                                                 <DropdownMenuItem disabled>
+                                                    <Receipt className="mr-2 h-4 w-4" /> View E-Receipt
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem onSelect={() => handleOpenExistingDialog(reg)}>
+                                                    <Award className="mr-2 h-4 w-4" /> View License
+                                                </DropdownMenuItem>
+                                                 <DropdownMenuItem onSelect={() => handleOpenExistingDialog(reg)}>
+                                                    <QrCode className="mr-2 h-4 w-4" /> View QR Code
+                                                </DropdownMenuItem>
+                                                <DropdownMenuSeparator />
+                                                <AlertDialog>
+                                                    <AlertDialogTrigger asChild>
+                                                        <DropdownMenuItem className="text-destructive" onSelect={(e) => e.preventDefault()}>
+                                                            <ShieldX className="mr-2 h-4 w-4" /> Revoke License
+                                                        </DropdownMenuItem>
+                                                    </AlertDialogTrigger>
+                                                    <AlertDialogContent>
+                                                        <AlertDialogHeader>
+                                                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                            <AlertDialogDescription>
+                                                                This action will revoke the license and cannot be undone.
+                                                            </AlertDialogDescription>
+                                                        </AlertDialogHeader>
+                                                        <AlertDialogFooter>
+                                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                            <AlertDialogAction onClick={() => handleRevokeLicense(reg.id)}>
+                                                                Revoke
+                                                            </AlertDialogAction>
+                                                        </AlertDialogFooter>
+                                                    </AlertDialogContent>
+                                                </AlertDialog>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    ) : (
+                                        <Button size="sm" variant="outline" onClick={() => handleOpenExistingDialog(reg)}>
+                                            Resume
+                                        </Button>
+                                    )}
                                 </TableCell>
                             </TableRow>
                         ))}
