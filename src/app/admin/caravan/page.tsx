@@ -571,6 +571,27 @@ function WorkflowDialogs({ registration, onUpdate }: { registration: Registratio
                                 )}
                             </DialogContent>
                         </Dialog>
+                        
+                        {feeSummary && (
+                            <div className="pt-4">
+                                <h4 className="font-medium text-sm mb-2">Fee Summary</h4>
+                                <Card>
+                                    <CardContent className="p-4 space-y-2">
+                                        {feeSummary.items.map(item => (
+                                            <div key={item.item} className="flex justify-between text-sm">
+                                                <span>{item.item}{item.hasQuantity && item.quantity > 1 && ` (x${item.quantity})`}</span>
+                                                <span>Php {(item.fee * item.quantity).toFixed(2)}</span>
+                                            </div>
+                                        ))}
+                                        <Separator />
+                                        <div className="flex justify-between font-bold">
+                                            <span>Total</span>
+                                            <span>Php {feeSummary.total.toFixed(2)}</span>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                            </div>
+                        )}
                     </div>
                     </ScrollArea>
                     <DialogFooter>
