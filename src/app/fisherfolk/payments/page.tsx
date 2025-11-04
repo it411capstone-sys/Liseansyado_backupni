@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useTranslation } from "@/contexts/language-context";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Loader2, Upload, Receipt, Eye } from "lucide-react";
@@ -67,7 +67,7 @@ const feeCategories = {
         { item: "Lobster pot (bubo pagbanagan)", fee: "Php 110.00" },
         { item: "Lobster pot - In excess of 100 sq.m.", fee: "Php 3.00/sq.m." },
         { item: "Fish Pot-large (bubo-hampas, pangal, timing)", fee: "Php 110.00" },
-        { item: "Fish pot-large - In excess of 100 sq.m.", fee: "Php 3.00/sq.m." },
+        { item: "Fish Pot-large - In excess of 100 sq.m.", fee: "Php 3.00/sq.m." },
         { item: "Squid Pot (bubo pangnokus) Bungsod", fee: "Php 110.00" },
         { item: "Squid Pot - In excess of 100 sq.m.", fee: "Php 3.00/sq.m" },
         { item: "Bungsod", fee: "Php 150.00" },
@@ -238,7 +238,10 @@ export default function FisherfolkPaymentsPage() {
     };
     
     const paymentHistory = userPayments.filter(p => p.status === 'Paid');
-    const selectedInspection = selectedPayment ? inspections.find(i => i.registrationId === selectedPayment.registrationId) : null;
+    const selectedInspection = useMemo(() => {
+        if (!selectedPayment) return null;
+        return inspections.find(i => i.registrationId === selectedPayment.registrationId);
+    }, [selectedPayment, inspections]);
 
   return (
     <>
@@ -255,7 +258,7 @@ export default function FisherfolkPaymentsPage() {
         </CardHeader>
         <CardContent>
              <p className="text-sm text-muted-foreground mb-4">
-                {t("The Municipal Agriculture Office will verify your registration, inspect your fishing gears and vessels, and then send you the summary of your payment. Please wait patiently for the official notification.  Once you receive it, you may settle your payment at the Municipal Treasurer’s Office.")}
+                {t("The Municipal Agriculture Office will verify your registration, inspect your fishing gears and vessels, and then send you the summary of your payment. Please wait patiently for the official notification. Once you receive it, you may settle your payment at the Municipal Treasurer’s Office.")}
             </p>
             {userPayments.filter(p => p.status !== 'Paid').length > 0 ? (
                 <div className="rounded-md border">
