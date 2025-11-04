@@ -1,4 +1,5 @@
 
+
 import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Registration, License, Fisherfolk } from "@/lib/types";
@@ -55,7 +56,10 @@ async function getProfileData(registrationId: string) {
     const licensesSnap = await getDocs(licensesQuery);
     const license = licensesSnap.empty ? null : { id: licensesSnap.docs[0].id, ...licensesSnap.docs[0].data() } as License;
     
-    return { registration, fisherfolk, license };
+    // Fallback to registration.avatarUrl if fisherfolk object doesn't have it
+    const avatarUrl = fisherfolk?.avatarUrl || registration.avatarUrl || null;
+    
+    return { registration, fisherfolk: { ...fisherfolk, avatarUrl }, license };
 }
 
 export default async function ProfilePage({ params }: ProfilePageProps) {
@@ -150,3 +154,4 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
     </div>
   );
 }
+

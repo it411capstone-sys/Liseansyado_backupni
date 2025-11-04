@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { Button } from "@/components/ui/button";
@@ -186,6 +187,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
 
     useEffect(() => {
         const fetchInspection = async (regId: string) => {
+            if (!regId) return;
             const q = query(collection(db, 'inspections'), where('registrationId', '==', regId));
             const querySnapshot = await getDocs(q);
             if (!querySnapshot.empty) {
@@ -200,6 +202,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
         };
 
         const fetchLicense = async (regId: string) => {
+            if (!regId) return;
             const q = query(collection(db, 'caravan_licenses'), where('registrationId', '==', regId));
             const querySnapshot = await getDocs(q);
             if (!querySnapshot.empty) {
@@ -264,7 +267,11 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
     };
 
     const handleRegistrationComplete = (newRegistration: Registration) => {
-        setRegistration(newRegistration);
+        const fullRegistration = {
+            ...newRegistration,
+            avatarUrl: ownerInfo?.avatarUrl || newRegistration.avatarUrl
+        }
+        setRegistration(fullRegistration);
         setCurrentStep('inspect');
     }
     
@@ -469,12 +476,13 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
     // --- Render Functions ---
 
     const renderInspectionStep = () => {
-        const isVessel = registration?.type === 'Vessel';
+        if (!registration) return null;
+        const isVessel = registration.type === 'Vessel';
         const isChecklistComplete = Object.values(checklist).every(Boolean);
 
         return (
         <div className="space-y-4">
-            <h3 className="font-semibold text-lg">Inspection for {registration?.vesselName || registration?.gearType}</h3>
+            <h3 className="font-semibold text-lg">Inspection for {registration.vesselName || registration.gearType}</h3>
             
             <div className="grid md:grid-cols-2 gap-4">
                 <div className="space-y-2">
@@ -513,7 +521,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
                     </Button>
                 </CollapsibleTrigger>
                 <CollapsibleContent className="space-y-4 pt-4">
-                    {registration?.type === 'Vessel' ? (
+                    {registration.type === 'Vessel' ? (
                          <>
                             <div className="grid md:grid-cols-2 gap-4">
                                 <div className="space-y-2"><Label htmlFor="vesselName">Vessel Name</Label><Input name="vesselName" value={editableRegDetails.vesselName || ''} onChange={handleRegDetailChange} /></div>
@@ -967,8 +975,8 @@ export default function AdminCaravanPage() {
        <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <CardTitle>Caravan Registrations</CardTitle>
-            <CardDescription>List of all registrations processed during caravan events.</CardDescription>
+            <CardTitle>{t("Caravan Registrations")}</CardTitle>
+            <CardDescription>{t("List of all registrations processed during caravan events.")}</CardDescription>
           </div>
           <Button onClick={handleOpenNewDialog} className="hidden md:flex">
               <PlusCircle className="mr-2 h-4 w-4"/> Create new gear/vessel registration
