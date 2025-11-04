@@ -352,7 +352,6 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack, onReg
 
     try {
         if (values.avatarFile) {
-            // Check if avatarFile is a File object before trying to compress
             if (values.avatarFile instanceof File) {
                 const compressedAvatar = await compressImage(values.avatarFile);
                 const avatarStoragePath = `${collectionName}/${registrationId}/avatar.jpg`;
@@ -360,7 +359,6 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack, onReg
                 await uploadBytes(avatarRef, compressedAvatar);
                 avatarUrl = await getDownloadURL(avatarRef);
             } else if (typeof values.avatarFile === 'string') {
-                // It's already a URL, so just use it
                 avatarUrl = values.avatarFile;
             }
         }
