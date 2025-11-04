@@ -61,7 +61,7 @@ export const LicenseTemplate = React.forwardRef<HTMLDivElement, LicenseTemplateP
                             </div>
                             <div className="space-y-1">
                                 <p className="text-xs font-bold uppercase">BoatR ID No.</p>
-                                <p className="border bg-gray-50 p-2 text-sm rounded-md font-mono">{`BOATR-${registration.id.split('-')[1]}`}</p>
+                                <p className="border bg-gray-50 p-2 text-sm rounded-md font-mono">{license.id.includes('CARAVAN') ? `CARAVAN-${registration.id.split('-')[1]}` : `BOATR-${registration.id.split('-')[1]}`}</p>
                             </div>
                         </div>
                          <div className="space-y-1">
