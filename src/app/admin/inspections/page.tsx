@@ -75,7 +75,7 @@ const feeCategories = {
         { item: "Lobster pot (bubo pagbanagan)", fee: 110.00 },
         { item: "Lobster pot - In excess of 100 sq.m.", fee: 3.00, hasQuantity: true, unit: "sq.m." },
         { item: "Fish Pot-large (bubo-hampas, pangal, timing)", fee: 110.00 },
-        { item: "Fish Pot-large - In excess of 100 sq.m.", fee: 3.00, hasQuantity: true, unit: "sq.m." },
+        { item: "Fish pot-large - In excess of 100 sq.m.", fee: 3.00, hasQuantity: true, unit: "sq.m." },
         { item: "Squid Pot (bubo pangnokus) Bungsod", fee: 110.00 },
         { item: "Squid Pot - In excess of 100 sq.m.", fee: 3.00, hasQuantity: true, unit: "sq.m" },
         { item: "Bungsod", fee: 150.00 },
@@ -330,26 +330,57 @@ function AdminInspectionsPageContent() {
             setSubmittedFeeSummary(inspection.feeSummary || null);
 
             const registration = allRegistrations.find(r => r.id === inspection.registrationId);
-            if(registration) {
-                 setEditableRegDetails({
-                    vesselName: registration.vesselName,
-                    vesselType: registration.vesselType,
-                    horsePower: registration.horsePower,
-                    engineMake: registration.engineMake,
-                    engineSerialNumber: registration.engineSerialNumber,
-                    grossTonnage: registration.grossTonnage,
-                    length: registration.length,
-                    breadth: registration.breadth,
-                    depth: registration.depth,
-                    placeBuilt: registration.placeBuilt,
-                    materialUsed: registration.materialUsed,
-                    homePort: registration.homePort,
-                    mfvrNo: registration.mfvrNo,
-                    ssensNo: registration.ssensNo,
-                    mgClearanceNo: registration.mgClearanceNo,
-                    gearType: registration.gearType,
-                    specifications: registration.specifications,
-                });
+            if (registration) {
+                const isVessel = registration.type === 'Vessel';
+                
+                let detailsToParse = isVessel ? registration.vesselDetails : registration.fishingGearDetails;
+                let parsedDetails: Partial<Registration> = {};
+
+                if (detailsToParse && detailsToParse !== 'N/A') {
+                    if (isVessel) {
+                        const pairs = detailsToParse.split(', ');
+                        pairs.forEach(pair => {
+                            const [key, ...valueParts] = pair.split(': ');
+                            const value = valueParts.join(': ');
+                            const keyMap: { [key:string]: keyof Registration } = {
+                                'Name': 'vesselName', 'Type': 'vesselType', 'HP': 'horsePower', 'Make': 'engineMake', 'S/N': 'engineSerialNumber', 
+                                'GT': 'grossTonnage', 'L': 'length', 'B': 'breadth', 'D': 'depth', 'Place Built': 'placeBuilt', 'Material': 'materialUsed',
+                                'Home Port': 'homePort', 'MFVR NO': 'mfvrNo', 'SSENS NO': 'ssensNo', 'MG Clearance NO': 'mgClearanceNo'
+                            };
+                            const mappedKey = keyMap[key];
+                            if (mappedKey) {
+                                parsedDetails[mappedKey] = value as any;
+                            }
+                        });
+                    } else { // Gear
+                        const typeMatch = detailsToParse.match(/Type: (.*?)(, Specs:|$)/);
+                        const specsMatch = detailsToParse.match(/Specs: (.*)/);
+                        if (typeMatch) parsedDetails.gearType = typeMatch[1].trim();
+                        if (specsMatch) parsedDetails.specifications = specsMatch[1].trim();
+                    }
+                }
+                
+                // Also assign top-level properties from registration
+                parsedDetails = {
+                    ...parsedDetails,
+                    vesselName: registration.vesselName !== 'N/A' ? registration.vesselName : parsedDetails.vesselName,
+                    gearType: registration.gearType !== 'N/A' ? registration.gearType : parsedDetails.gearType,
+                    specifications: registration.specifications || parsedDetails.specifications,
+                    horsePower: registration.horsePower || parsedDetails.horsePower,
+                    engineMake: registration.engineMake || parsedDetails.engineMake,
+                    engineSerialNumber: registration.engineSerialNumber || parsedDetails.engineSerialNumber,
+                    length: registration.length || parsedDetails.length,
+                    breadth: registration.breadth || parsedDetails.breadth,
+                    depth: registration.depth || parsedDetails.depth,
+                    placeBuilt: registration.placeBuilt || parsedDetails.placeBuilt,
+                    materialUsed: registration.materialUsed || parsedDetails.materialUsed,
+                    homePort: registration.homePort || parsedDetails.homePort,
+                    mfvrNo: registration.mfvrNo || parsedDetails.mfvrNo,
+                    ssensNo: registration.ssensNo || parsedDetails.ssensNo,
+                    mgClearanceNo: registration.mgClearanceNo || parsedDetails.mgClearanceNo,
+                };
+                
+                setEditableRegDetails(parsedDetails);
             }
         }
     };
