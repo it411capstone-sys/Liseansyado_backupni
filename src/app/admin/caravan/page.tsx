@@ -150,7 +150,8 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
     };
     
     const handleIssueLicense = useCallback(async () => {
-        if (!user || !userData || !registration || issuedLicense) return;
+        if (!user || !userData || !registration) return;
+        if (issuedLicense) return; // Prevent re-issuing
         setIsSubmitting(true);
         try {
             const licenseId = `LIC-CARAVAN-${registration.id.replace(/[^a-zA-Z0-9]/g, '')}`;
@@ -169,7 +170,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
             await setDoc(doc(db, "caravan_licenses", licenseId), newLicense);
              await updateDoc(doc(db, "caravan", registration.id), {
                 status: 'Licensed',
-                history: [...registration.history, { action: 'License Issued', date: new Date().toISOString(), actor: userData.displayName }],
+                history: [...(registration.history || []), { action: 'License Issued', date: new Date().toISOString(), actor: userData.displayName }],
             });
             await createAuditLog(user.uid, userData.displayName, 'ADMIN_LICENSE_ISSUED', registration.id, { licenseId, context: 'caravan' });
             setIssuedLicense(newLicense);
@@ -405,7 +406,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
 
             await updateDoc(doc(db, "caravan", registration.id), { 
                 status: newStatus,
-                history: [...registration.history, { action: `Inspection ${isCompliant ? 'Passed' : 'Failed'}`, date: new Date().toISOString(), actor: inspectorName || userData.displayName }],
+                history: [...(registration.history || []), { action: `Inspection ${isCompliant ? 'Passed' : 'Failed'}`, date: new Date().toISOString(), actor: inspectorName || userData.displayName }],
                 photos: [...(registration.photos || []), ...uploadedPhotos.map(p => p.url)]
             });
 
@@ -443,7 +444,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
             
             const updates: Partial<Registration> & { paymentDetails?: any } = {
                 status: 'Paid',
-                history: [...registration.history, { action: 'Payment Verified', date: new Date().toISOString(), actor: userData.displayName }],
+                history: [...(registration.history || []), { action: 'Payment Verified', date: new Date().toISOString(), actor: userData.displayName }],
             };
             
             updates.paymentDetails = {
@@ -712,7 +713,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
                          <DialogHeader className="p-6 pb-0">
                             <DialogTitle>E-License</DialogTitle>
                         </DialogHeader>
-                        <ScrollArea className="max-h-[90vh]">
+                        <ScrollArea className="max-h-[80vh] md:max-h-[70vh]">
                             <LicenseTemplate ref={printableLicenseRef} license={issuedLicense} registration={registration!} inspection={inspection} />
                         </ScrollArea>
                         <DialogFooter className="p-4 border-t no-print flex flex-col sm:flex-row gap-2">
@@ -966,8 +967,8 @@ export default function AdminCaravanPage() {
        <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <CardTitle>{t("Caravan Registrations")}</CardTitle>
-            <CardDescription>{t("List of all registrations processed during caravan events.")}</CardDescription>
+            <CardTitle>Caravan Registrations</CardTitle>
+            <CardDescription>List of all registrations processed during caravan events.</CardDescription>
           </div>
           <Button onClick={handleOpenNewDialog} className="hidden md:flex">
               <PlusCircle className="mr-2 h-4 w-4"/> Create new gear/vessel registration
