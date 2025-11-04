@@ -346,15 +346,17 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack, onReg
     setIsSubmitting(true);
     
     const collectionName = isCaravan ? "caravan" : "registrations";
+    const storageFolder = isCaravan ? "caravan_receipts" : collectionName;
+
     const registrationId = values.registrationType === 'vessel' ? values.vesselId! : values.gearId!;
-    const photoUrls: string[] = [];
     let avatarUrl: string | null = null;
+    const photoUrls: string[] = [];
 
     try {
         if (values.avatarFile) {
             if (values.avatarFile instanceof File) {
                 const compressedAvatar = await compressImage(values.avatarFile);
-                const avatarStoragePath = `${collectionName}/${registrationId}/avatar.jpg`;
+                const avatarStoragePath = `${storageFolder}/${registrationId}/avatar.jpg`;
                 const avatarRef = ref(storage, avatarStoragePath);
                 await uploadBytes(avatarRef, compressedAvatar);
                 avatarUrl = await getDownloadURL(avatarRef);
@@ -365,7 +367,7 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack, onReg
 
         for (const photo of photos) {
             const compressedPhoto = await compressImage(photo);
-            const storagePath = `${collectionName}/${registrationId}/${compressedPhoto.name}`;
+            const storagePath = `${storageFolder}/${registrationId}/${compressedPhoto.name}`;
             const photoRef = ref(storage, storagePath);
             await uploadBytes(photoRef, compressedPhoto);
             const url = await getDownloadURL(photoRef);
@@ -407,7 +409,7 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack, onReg
             ssensNo: values.ssensNo,
             mgClearanceNo: values.mgClearanceNo,
             specifications: values.specifications,
-            avatarUrl: avatarUrl || undefined,
+            avatarUrl: avatarUrl,
         };
         
         await setDoc(doc(db, collectionName, registrationId), newRegistration);
