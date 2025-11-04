@@ -75,7 +75,7 @@ const feeCategories = {
         { item: "Lobster pot (bubo pagbanagan)", fee: 110.00 },
         { item: "Lobster pot - In excess of 100 sq.m.", fee: 3.00, hasQuantity: true, unit: "sq.m." },
         { item: "Fish Pot-large (bubo-hampas, pangal, timing)", fee: 110.00 },
-        { item: "Fish pot-large - In excess of 100 sq.m.", fee: 3.00, hasQuantity: true, unit: "sq.m." },
+        { item: "Fish Pot-large - In excess of 100 sq.m.", fee: 3.00, hasQuantity: true, unit: "sq.m." },
         { item: "Squid Pot (bubo pangnokus) Bungsod", fee: 110.00 },
         { item: "Squid Pot - In excess of 100 sq.m.", fee: 3.00, hasQuantity: true, unit: "sq.m" },
         { item: "Bungsod", fee: 150.00 },
@@ -331,7 +331,25 @@ function AdminInspectionsPageContent() {
 
             const registration = allRegistrations.find(r => r.id === inspection.registrationId);
             if(registration) {
-                setEditableRegDetails(registration);
+                setEditableRegDetails({
+                    vesselName: registration.vesselName,
+                    vesselType: registration.vesselType,
+                    horsePower: registration.horsePower,
+                    engineMake: registration.engineMake,
+                    engineSerialNumber: registration.engineSerialNumber,
+                    grossTonnage: registration.grossTonnage,
+                    length: registration.length,
+                    breadth: registration.breadth,
+                    depth: registration.depth,
+                    placeBuilt: registration.placeBuilt,
+                    materialUsed: registration.materialUsed,
+                    homePort: registration.homePort,
+                    mfvrNo: registration.mfvrNo,
+                    ssensNo: registration.ssensNo,
+                    mgClearanceNo: registration.mgClearanceNo,
+                    gearType: registration.gearType,
+                    specifications: registration.specifications,
+                });
             }
         }
     };
