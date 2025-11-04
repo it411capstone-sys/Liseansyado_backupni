@@ -126,7 +126,9 @@ export default function FisherfolkPaymentsPage() {
                 const inspectionsData: Inspection[] = [];
                 snapshot.forEach(doc => {
                     const data = doc.data();
-                    inspectionsData.push({ id: doc.id, ...data, scheduledDate: data.scheduledDate.toDate() } as Inspection);
+                    if (data.scheduledDate) {
+                        inspectionsData.push({ id: doc.id, ...data, scheduledDate: data.scheduledDate.toDate() } as Inspection);
+                    }
                 });
                 setInspections(inspectionsData);
             });
