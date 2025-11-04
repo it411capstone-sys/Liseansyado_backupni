@@ -331,7 +331,7 @@ function AdminInspectionsPageContent() {
 
             const registration = allRegistrations.find(r => r.id === inspection.registrationId);
             if(registration) {
-                setEditableRegDetails({
+                 setEditableRegDetails({
                     vesselName: registration.vesselName,
                     vesselType: registration.vesselType,
                     horsePower: registration.horsePower,
@@ -1223,3 +1223,5 @@ export default function AdminInspectionsPage() {
         </Suspense>
     );
 }
+
+    
