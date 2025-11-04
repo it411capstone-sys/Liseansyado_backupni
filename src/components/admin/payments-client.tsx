@@ -309,7 +309,9 @@ export function PaymentsClient({ role }: { role: 'admin' | 'mto' }) {
             const insps: Inspection[] = [];
             snapshot.forEach((doc) => {
                 const data = doc.data();
-                insps.push({ id: doc.id, ...data, scheduledDate: data.scheduledDate.toDate() } as Inspection);
+                if (data.scheduledDate) {
+                    insps.push({ id: doc.id, ...data, scheduledDate: data.scheduledDate.toDate() } as Inspection);
+                }
             });
             setInspections(insps);
         });
