@@ -5,7 +5,7 @@ import { useTranslation } from "@/contexts/language-context";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { useState, useEffect, useMemo } from "react";
-import { collection, query, where, onSnapshot, doc, getDoc } from "firebase/firestore";
+import { collection, query, where, onSnapshot, doc, getDoc, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { License, Registration, Inspection } from "@/lib/types";
 import { LicenseTemplate } from "@/components/admin/license-template";
@@ -49,9 +49,9 @@ export default function FisherfolkLicensesPage() {
         }
 
         const inspQuery = query(collection(db, 'inspections'), where('registrationId', '==', license.registrationId));
-        const inspSnap = await getDoc(inspQuery);
-        if (inspSnap.exists()) {
-            setSelectedInspection(inspSnap.data() as Inspection);
+        const inspSnap = await getDocs(inspQuery);
+        if (!inspSnap.empty) {
+            setSelectedInspection(inspSnap.docs[0].data() as Inspection);
         }
     };
 
