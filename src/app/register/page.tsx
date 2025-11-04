@@ -49,6 +49,22 @@ function RegisterPageContent() {
 
     const handleRegister = async (e: React.FormEvent) => {
       e.preventDefault();
+      
+      const missingFields = [];
+      if (!firstName) missingFields.push('First Name');
+      if (!lastName) missingFields.push('Last Name');
+      if (!email) missingFields.push('Email');
+      if (!password) missingFields.push('Password');
+      
+      if (missingFields.length > 0) {
+        toast({
+          variant: "destructive",
+          title: "Missing Information",
+          description: `Please fill out the following fields: ${missingFields.join(', ')}.`,
+        });
+        return;
+      }
+      
       setIsLoading(true);
   
       try {
