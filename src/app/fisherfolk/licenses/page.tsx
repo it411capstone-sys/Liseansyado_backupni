@@ -4,10 +4,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useTranslation } from "@/contexts/language-context";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
-import { useState, useEffect } from "react";
-import { collection, query, where, onSnapshot } from "firebase/firestore";
+import { useState, useEffect, useMemo } from "react";
+import { collection, query, where, onSnapshot, doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { License } from "@/lib/types";
+import { License, Registration, Inspection } from "@/lib/types";
 import { LicenseTemplate } from "@/components/admin/license-template";
 import { Badge } from "@/components/ui/badge";
 import { Award, Eye, Printer } from "lucide-react";
@@ -21,6 +21,8 @@ export default function FisherfolkLicensesPage() {
     const { user } = useAuth();
     const [licenses, setLicenses] = useState<License[]>([]);
     const [selectedLicense, setSelectedLicense] = useState<License | null>(null);
+    const [selectedRegistration, setSelectedRegistration] = useState<Registration | null>(null);
+    const [selectedInspection, setSelectedInspection] = useState<Inspection | null>(null);
 
     useEffect(() => {
         if (!user) return;
@@ -35,6 +37,25 @@ export default function FisherfolkLicensesPage() {
         return () => unsubscribe();
     }, [user]);
 
+    const handleViewLicense = async (license: License) => {
+        setSelectedLicense(license);
+        
+        const isRenewal = license.registrationId.startsWith('REN-');
+        const regCollection = isRenewal ? 'licenseRenewals' : 'registrations';
+        const regRef = doc(db, regCollection, license.registrationId);
+        const regSnap = await getDoc(regRef);
+        if (regSnap.exists()) {
+            setSelectedRegistration(regSnap.data() as Registration);
+        }
+
+        const inspQuery = query(collection(db, 'inspections'), where('registrationId', '==', license.registrationId));
+        const inspSnap = await getDoc(inspQuery);
+        if (inspSnap.exists()) {
+            setSelectedInspection(inspSnap.data() as Inspection);
+        }
+    };
+
+
     const getStatusBadgeVariant = (status: License['status']) => {
         switch(status) {
             case 'Active': return 'default';
@@ -45,7 +66,13 @@ export default function FisherfolkLicensesPage() {
     };
 
   return (
-    <Dialog onOpenChange={(isOpen) => !isOpen && setSelectedLicense(null)}>
+    <Dialog onOpenChange={(isOpen) => {
+        if (!isOpen) {
+            setSelectedLicense(null);
+            setSelectedRegistration(null);
+            setSelectedInspection(null);
+        }
+    }}>
         <div className="container mx-auto p-4 md:p-8">
         <div className="space-y-2 mb-8">
             <h1 className="text-3xl font-bold font-headline tracking-tight">{t("E-Licenses")}</h1>
@@ -87,7 +114,7 @@ export default function FisherfolkLicensesPage() {
                         </CardContent>
                         <div className="p-6 pt-0 flex gap-2">
                             <DialogTrigger asChild>
-                                <Button variant="outline" size="sm" className="flex-1" onClick={() => setSelectedLicense({ ...license, status: currentStatus })}>
+                                <Button variant="outline" size="sm" className="flex-1" onClick={() => handleViewLicense({ ...license, status: currentStatus })}>
                                     <Eye className="mr-2 h-4 w-4" /> {t("View License")}
                                 </Button>
                             </DialogTrigger>
@@ -97,7 +124,7 @@ export default function FisherfolkLicensesPage() {
             </div>
         )}
         </div>
-        {selectedLicense && (
+        {selectedLicense && selectedRegistration && (
             <DialogContent className="max-w-4xl no-print">
                 <DialogHeader>
                     <DialogTitle>{t("License Details")}</DialogTitle>
@@ -107,7 +134,7 @@ export default function FisherfolkLicensesPage() {
                 </DialogHeader>
                 <ScrollArea className="max-h-[70vh]">
                     <div className="printable-area p-1">
-                        <LicenseTemplate license={selectedLicense} />
+                        <LicenseTemplate license={selectedLicense} registration={selectedRegistration} inspection={selectedInspection}/>
                     </div>
                 </ScrollArea>
             </DialogContent>
@@ -115,5 +142,3 @@ export default function FisherfolkLicensesPage() {
     </Dialog>
   );
 }
-
-    
