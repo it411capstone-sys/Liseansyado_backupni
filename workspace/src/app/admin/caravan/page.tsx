@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { Button } from "@/components/ui/button";
@@ -6,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PlusCircle, MoreHorizontal, Edit, Trash2, Check, X, Wallet, Award, Ship, FileText, Upload, Save, ArrowLeft, Receipt, CalendarIcon, Eye, Printer, QrCode, ExternalLink, Loader2, ShieldX } from "lucide-react";
 import { useTranslation } from "@/contexts/language-context";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { collection, onSnapshot, addDoc, doc, updateDoc, deleteDoc, query, orderBy, setDoc, getDoc, where, getDocs } from "firebase/firestore";
 import { db, storage } from "@/lib/firebase";
 import { Registration, AuditLogAction, Fisherfolk, Inspection, Payment, License, Checklist, FeeSummary, feeCategories } from "@/lib/types";
@@ -148,6 +149,39 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
             }
         }
     };
+    
+    const handleIssueLicense = useCallback(async () => {
+        if (!user || !userData || !registration || issuedLicense) return;
+        setIsSubmitting(true);
+        try {
+            const licenseId = `LIC-CARAVAN-${registration.id.replace(/[^a-zA-Z0-9]/g, '')}`;
+            const newLicense: License = {
+                id: licenseId,
+                registrationId: registration.id,
+                name: registration.ownerName,
+                type: registration.type,
+                issueDate: format(new Date(), "yyyy-MM-dd"),
+                expiryDate: format(new Date(new Date().getFullYear(), 11, 31), "yyyy-MM-dd"),
+                status: 'Active',
+                ownerEmail: registration.email,
+                address: registration.address,
+                contact: registration.contact
+            };
+            await setDoc(doc(db, "caravan_licenses", licenseId), newLicense);
+             await updateDoc(doc(db, "caravan", registration.id), {
+                status: 'Licensed',
+                history: [...registration.history, { action: 'License Issued', date: new Date().toISOString(), actor: userData.displayName }],
+            });
+            await createAuditLog(user.uid, userData.displayName, 'ADMIN_LICENSE_ISSUED', registration.id, { licenseId, context: 'caravan' });
+            setIssuedLicense(newLicense);
+            setRegistration(prev => prev ? {...prev, status: 'Licensed'} : null);
+            toast({ title: "License Issued", description: `License ${licenseId} has been created.` });
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Error', description: "Could not issue license." });
+        } finally {
+            setIsSubmitting(false);
+        }
+    }, [user, userData, registration, issuedLicense, toast]);
 
 
     useEffect(() => {
@@ -432,39 +466,6 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
         }
     };
 
-    const handleIssueLicense = async () => {
-        if (!user || !userData || !registration || issuedLicense) return;
-        setIsSubmitting(true);
-        try {
-            const licenseId = `LIC-CARAVAN-${registration.id.replace(/[^a-zA-Z0-9]/g, '')}`;
-            const newLicense: License = {
-                id: licenseId,
-                registrationId: registration.id,
-                name: registration.ownerName,
-                type: registration.type,
-                issueDate: format(new Date(), "yyyy-MM-dd"),
-                expiryDate: format(new Date(new Date().getFullYear(), 11, 31), "yyyy-MM-dd"),
-                status: 'Active',
-                ownerEmail: registration.email,
-                address: registration.address,
-                contact: registration.contact
-            };
-            await setDoc(doc(db, "caravan_licenses", licenseId), newLicense);
-             await updateDoc(doc(db, "caravan", registration.id), {
-                status: 'Licensed',
-                history: [...registration.history, { action: 'License Issued', date: new Date().toISOString(), actor: userData.displayName }],
-            });
-            await createAuditLog(user.uid, userData.displayName, 'ADMIN_LICENSE_ISSUED', registration.id, { licenseId, context: 'caravan' });
-            setIssuedLicense(newLicense);
-            setRegistration(prev => prev ? {...prev, status: 'Licensed'} : null);
-            toast({ title: "License Issued", description: `License ${licenseId} has been created.` });
-        } catch (error) {
-            toast({ variant: 'destructive', title: 'Error', description: "Could not issue license." });
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-    
     // --- Render Functions ---
 
     const renderInspectionStep = () => {
@@ -712,11 +713,12 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
                          <DialogHeader className="p-6 pb-0">
                             <DialogTitle>E-License</DialogTitle>
                         </DialogHeader>
-                        <ScrollArea className="max-h-[90vh]">
+                        <ScrollArea className="max-h-[80vh]">
                             <LicenseTemplate ref={printableLicenseRef} license={issuedLicense} registration={registration!} inspection={inspection} />
                         </ScrollArea>
-                        <DialogFooter className="p-4 border-t no-print">
-                             <Button onClick={() => handlePrint(printableLicenseRef)}><Printer className="mr-2 h-4 w-4"/>Print</Button>
+                        <DialogFooter className="p-4 border-t no-print flex flex-col sm:flex-row gap-2">
+                             <Button variant="outline" onClick={() => setIsViewingLicense(false)} className="w-full sm:w-auto">Close</Button>
+                             <Button onClick={() => handlePrint(printableLicenseRef)} className="w-full sm:w-auto"><Printer className="mr-2 h-4 w-4"/>Print</Button>
                         </DialogFooter>
                     </DialogContent>
                 </Dialog>
@@ -962,22 +964,20 @@ export default function AdminCaravanPage() {
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
-        <div className="flex items-center justify-between">
-            <div>
-                 <h2 className="text-3xl font-bold tracking-tight">On-site Registration</h2>
-                 <p className="text-muted-foreground">Streamline the registration process for fisherfolk during caravan events.</p>
-            </div>
-            <Button onClick={handleOpenNewDialog}>
-                <PlusCircle className="mr-2 h-4 w-4"/> Create new gear/vessel registration
-            </Button>
-        </div>
-      
        <Card>
-        <CardHeader>
-          <CardTitle>{t("Caravan Registrations")}</CardTitle>
-          <CardDescription>{t("List of all registrations processed during caravan events.")}</CardDescription>
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <CardTitle>{t("Caravan Registrations")}</CardTitle>
+            <CardDescription>{t("List of all registrations processed during caravan events.")}</CardDescription>
+          </div>
+          <Button onClick={handleOpenNewDialog} className="hidden md:flex">
+              <PlusCircle className="mr-2 h-4 w-4"/> Create new gear/vessel registration
+          </Button>
         </CardHeader>
         <CardContent>
+            <Button onClick={handleOpenNewDialog} className="w-full md:hidden mb-4">
+              <PlusCircle className="mr-2 h-4 w-4"/> Create new gear/vessel registration
+            </Button>
             <div className="rounded-md border">
                 <Table>
                     <TableHeader>
@@ -1075,3 +1075,5 @@ export default function AdminCaravanPage() {
     </div>
   );
 }
+
+    
