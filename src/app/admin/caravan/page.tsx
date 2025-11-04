@@ -42,6 +42,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar";
 import { LicenseTemplate } from "@/components/admin/license-template";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 const createAuditLog = async (userId: string, userName: string, action: AuditLogAction, targetId: string, details?: any) => {
     try {
@@ -203,13 +204,13 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
 
     useEffect(() => {
         async function fetchLicenseAndTransition(reg: Registration) {
-            if (reg.status === 'Licensed' && !issuedLicense) {
+            if (!issuedLicense) {
                 const q = query(collection(db, 'caravan_licenses'), where('registrationId', '==', reg.id));
                 const querySnapshot = await getDocs(q);
                 if (!querySnapshot.empty) {
                     const licenseDoc = querySnapshot.docs[0];
                     setIssuedLicense({ id: licenseDoc.id, ...licenseDoc.data() } as License);
-                    return; // License exists, no need to issue
+                    return;
                 }
             }
     
@@ -221,7 +222,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
         if (currentStep === 'license' && registration) {
             fetchLicenseAndTransition(registration);
         }
-    }, [currentStep, registration]);
+    }, [currentStep, registration, issuedLicense, handleIssueLicense]);
 
     const handleNextRegStep = (values: any) => {
         setOwnerInfo(values);
@@ -775,9 +776,19 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
                 <h3 className="font-semibold text-lg">Registration Details for {registration.id}</h3>
                 
                 <Card>
-                    <CardHeader><CardTitle>Owner Information</CardTitle></CardHeader>
+                    <CardHeader>
+                        <div className="flex items-center gap-4">
+                            <Avatar className="h-16 w-16">
+                                <AvatarImage src={registration.avatarUrl} />
+                                <AvatarFallback>{registration.ownerName.charAt(0)}</AvatarFallback>
+                            </Avatar>
+                            <div>
+                                <CardTitle>Owner Information</CardTitle>
+                                <CardDescription>{registration.ownerName}</CardDescription>
+                            </div>
+                        </div>
+                    </CardHeader>
                     <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                        {detailItem("Name", registration.ownerName)}
                         {detailItem("Email", registration.email)}
                         {detailItem("Contact", registration.contact)}
                         {detailItem("Address", registration.address)}
@@ -951,16 +962,15 @@ export default function AdminCaravanPage() {
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
-        <div className="flex items-center justify-end">
-            <Button onClick={handleOpenNewDialog}>
-                <PlusCircle className="mr-2 h-4 w-4"/> Create new gear/vessel registration
-            </Button>
-        </div>
-      
        <Card>
-        <CardHeader>
-          <CardTitle>{t("Registration List")}</CardTitle>
-          <CardDescription>{t("List of all registrations processed during caravan events.")}</CardDescription>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <div>
+            <CardTitle>{t("Caravan Registrations")}</CardTitle>
+            <CardDescription>{t("List of all registrations processed during caravan events.")}</CardDescription>
+          </div>
+          <Button onClick={handleOpenNewDialog}>
+              <PlusCircle className="mr-2 h-4 w-4"/> Create new gear/vessel registration
+          </Button>
         </CardHeader>
         <CardContent>
             <div className="rounded-md border">
