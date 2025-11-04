@@ -1,4 +1,3 @@
-
 'use client';
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -129,6 +128,9 @@ export function RegistrationForm({ onNext }: RegistrationFormProps) {
         form.setValue("ownerName", userData.displayName);
         form.setValue("email", userData.email);
         form.setValue("contact", userData.contact || "");
+        if (userData.avatarUrl) {
+            form.setValue("avatarFile", userData.avatarUrl);
+        }
         
         const unsub = onSnapshot(doc(db, "verificationSubmissions", user.uid), (doc) => {
             if (doc.exists()) {
