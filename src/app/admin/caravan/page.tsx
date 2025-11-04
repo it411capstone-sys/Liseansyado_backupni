@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PlusCircle, MoreHorizontal, Edit, Trash2, Check, X, Wallet, Award, Ship, FileText, Upload, Save, ArrowLeft, Receipt, CalendarIcon, Eye, Printer, QrCode, ExternalLink, Loader2, ShieldX } from "lucide-react";
 import { useTranslation } from "@/contexts/language-context";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { collection, onSnapshot, addDoc, doc, updateDoc, deleteDoc, query, orderBy, setDoc, getDoc, where, getDocs } from "firebase/firestore";
 import { db, storage } from "@/lib/firebase";
 import { Registration, AuditLogAction, Fisherfolk, Inspection, Payment, License, Checklist, FeeSummary, feeCategories } from "@/lib/types";
@@ -148,6 +148,39 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
             }
         }
     };
+    
+    const handleIssueLicense = useCallback(async () => {
+        if (!user || !userData || !registration || issuedLicense) return;
+        setIsSubmitting(true);
+        try {
+            const licenseId = `LIC-CARAVAN-${registration.id.replace(/[^a-zA-Z0-9]/g, '')}`;
+            const newLicense: License = {
+                id: licenseId,
+                registrationId: registration.id,
+                name: registration.ownerName,
+                type: registration.type,
+                issueDate: format(new Date(), "yyyy-MM-dd"),
+                expiryDate: format(new Date(new Date().getFullYear(), 11, 31), "yyyy-MM-dd"),
+                status: 'Active',
+                ownerEmail: registration.email,
+                address: registration.address,
+                contact: registration.contact
+            };
+            await setDoc(doc(db, "caravan_licenses", licenseId), newLicense);
+             await updateDoc(doc(db, "caravan", registration.id), {
+                status: 'Licensed',
+                history: [...registration.history, { action: 'License Issued', date: new Date().toISOString(), actor: userData.displayName }],
+            });
+            await createAuditLog(user.uid, userData.displayName, 'ADMIN_LICENSE_ISSUED', registration.id, { licenseId, context: 'caravan' });
+            setIssuedLicense(newLicense);
+            setRegistration(prev => prev ? {...prev, status: 'Licensed'} : null);
+            toast({ title: "License Issued", description: `License ${licenseId} has been created.` });
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Error', description: "Could not issue license." });
+        } finally {
+            setIsSubmitting(false);
+        }
+    }, [user, userData, registration, issuedLicense, toast]);
 
 
     useEffect(() => {
@@ -432,39 +465,6 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
         }
     };
 
-    const handleIssueLicense = async () => {
-        if (!user || !userData || !registration || issuedLicense) return;
-        setIsSubmitting(true);
-        try {
-            const licenseId = `LIC-CARAVAN-${registration.id.replace(/[^a-zA-Z0-9]/g, '')}`;
-            const newLicense: License = {
-                id: licenseId,
-                registrationId: registration.id,
-                name: registration.ownerName,
-                type: registration.type,
-                issueDate: format(new Date(), "yyyy-MM-dd"),
-                expiryDate: format(new Date(new Date().getFullYear(), 11, 31), "yyyy-MM-dd"),
-                status: 'Active',
-                ownerEmail: registration.email,
-                address: registration.address,
-                contact: registration.contact
-            };
-            await setDoc(doc(db, "caravan_licenses", licenseId), newLicense);
-             await updateDoc(doc(db, "caravan", registration.id), {
-                status: 'Licensed',
-                history: [...registration.history, { action: 'License Issued', date: new Date().toISOString(), actor: userData.displayName }],
-            });
-            await createAuditLog(user.uid, userData.displayName, 'ADMIN_LICENSE_ISSUED', registration.id, { licenseId, context: 'caravan' });
-            setIssuedLicense(newLicense);
-            setRegistration(prev => prev ? {...prev, status: 'Licensed'} : null);
-            toast({ title: "License Issued", description: `License ${licenseId} has been created.` });
-        } catch (error) {
-            toast({ variant: 'destructive', title: 'Error', description: "Could not issue license." });
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-    
     // --- Render Functions ---
 
     const renderInspectionStep = () => {
@@ -1070,3 +1070,4 @@ export default function AdminCaravanPage() {
     </div>
   );
 }
+
