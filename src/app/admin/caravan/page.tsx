@@ -715,9 +715,9 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
                         <ScrollArea className="max-h-[90vh]">
                             <LicenseTemplate ref={printableLicenseRef} license={issuedLicense} registration={registration!} inspection={inspection} />
                         </ScrollArea>
-                        <DialogFooter className="p-4 border-t no-print gap-2">
-                             <Button variant="outline" onClick={() => setIsViewingLicense(false)}>Close</Button>
-                             <Button onClick={() => handlePrint(printableLicenseRef)}><Printer className="mr-2 h-4 w-4"/>Print</Button>
+                        <DialogFooter className="p-4 border-t no-print flex flex-col sm:flex-row gap-2">
+                             <Button variant="outline" onClick={() => setIsViewingLicense(false)} className="w-full sm:w-auto">Close</Button>
+                             <Button onClick={() => handlePrint(printableLicenseRef)} className="w-full sm:w-auto"><Printer className="mr-2 h-4 w-4"/>Print</Button>
                         </DialogFooter>
                     </DialogContent>
                 </Dialog>
