@@ -170,7 +170,7 @@ interface FisherfolkRegisterDetailsPageProps {
     contact: string;
     address: string;
     fishrNo?: string | null;
-    avatarFile?: File | null;
+    avatarFile?: File | string | null;
   };
   onBack: () => void;
   onRegistrationComplete?: (registration: Registration) => void;
@@ -328,7 +328,7 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack, onReg
     if (!values.avatarFile) {
         toast({
             variant: "destructive",
-            title: "Submission Failed",
+            title: "Fisherfolk Photo Missing",
             description: "Please upload a photo of the fisherfolk.",
         });
         return;
@@ -337,7 +337,7 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack, onReg
     if (photos.length === 0) {
         toast({
             variant: "destructive",
-            title: "Submission Failed",
+            title: "Gear/Vessel Photo Missing",
             description: "Please upload at least one photo of the gear or vessel.",
         });
         return;
@@ -352,11 +352,17 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack, onReg
 
     try {
         if (values.avatarFile) {
-          const compressedAvatar = await compressImage(values.avatarFile);
-          const avatarStoragePath = `${collectionName}/${registrationId}/avatar.jpg`;
-          const avatarRef = ref(storage, avatarStoragePath);
-          await uploadBytes(avatarRef, compressedAvatar);
-          avatarUrl = await getDownloadURL(avatarRef);
+            // Check if avatarFile is a File object before trying to compress
+            if (values.avatarFile instanceof File) {
+                const compressedAvatar = await compressImage(values.avatarFile);
+                const avatarStoragePath = `${collectionName}/${registrationId}/avatar.jpg`;
+                const avatarRef = ref(storage, avatarStoragePath);
+                await uploadBytes(avatarRef, compressedAvatar);
+                avatarUrl = await getDownloadURL(avatarRef);
+            } else if (typeof values.avatarFile === 'string') {
+                // It's already a URL, so just use it
+                avatarUrl = values.avatarFile;
+            }
         }
 
         for (const photo of photos) {
