@@ -715,7 +715,8 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
                         <ScrollArea className="max-h-[90vh]">
                             <LicenseTemplate ref={printableLicenseRef} license={issuedLicense} registration={registration!} inspection={inspection} />
                         </ScrollArea>
-                        <DialogFooter className="p-4 border-t no-print">
+                        <DialogFooter className="p-4 border-t no-print gap-2">
+                             <Button variant="outline" onClick={() => setIsViewingLicense(false)}>Close</Button>
                              <Button onClick={() => handlePrint(printableLicenseRef)}><Printer className="mr-2 h-4 w-4"/>Print</Button>
                         </DialogFooter>
                     </DialogContent>
@@ -1073,3 +1074,5 @@ export default function AdminCaravanPage() {
     </div>
   );
 }
+
+    
