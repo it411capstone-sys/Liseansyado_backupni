@@ -330,12 +330,12 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack, onReg
     const collectionName = isCaravan ? "caravan" : "registrations";
     const registrationId = values.registrationType === 'vessel' ? values.vesselId! : values.gearId!;
     const photoUrls: string[] = [];
-    let avatarUrl: string | undefined = undefined;
+    let avatarUrl: string | null = null;
 
     try {
         if (values.avatarFile) {
           const compressedAvatar = await compressImage(values.avatarFile);
-          const avatarStoragePath = `caravan_receipts/${registrationId}/avatar.jpg`;
+          const avatarStoragePath = `${collectionName}/${registrationId}/avatar.jpg`;
           const avatarRef = ref(storage, avatarStoragePath);
           await uploadBytes(avatarRef, compressedAvatar);
           avatarUrl = await getDownloadURL(avatarRef);
@@ -343,9 +343,7 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack, onReg
 
         for (const photo of photos) {
             const compressedPhoto = await compressImage(photo);
-            const storagePath = isCaravan 
-                ? `caravan_receipts/${registrationId}/${compressedPhoto.name}`
-                : `registrations/${registrationId}/${compressedPhoto.name}`;
+            const storagePath = `${collectionName}/${registrationId}/${compressedPhoto.name}`;
             const photoRef = ref(storage, storagePath);
             await uploadBytes(photoRef, compressedPhoto);
             const url = await getDownloadURL(photoRef);
@@ -387,7 +385,7 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack, onReg
             ssensNo: values.ssensNo,
             mgClearanceNo: values.mgClearanceNo,
             specifications: values.specifications,
-            avatarUrl,
+            avatarUrl: avatarUrl || undefined,
         };
         
         await setDoc(doc(db, collectionName, registrationId), newRegistration);
