@@ -92,9 +92,7 @@ function RegisterPageContent() {
         if (error.code === 'auth/email-already-in-use') {
             description = "This email is already in use by another account.";
         } else if (error.code === 'auth/weak-password') {
-            description = "Password is too weak. Please choose a stronger password.";
-        } else if (error.code === 'auth/password-does-not-meet-requirements') {
-            description = "Firebase: Missing password requirements: (auth/password-does-not-meet-requirements).";
+            description = "Password must be at least 6 characters.";
         } else if (error.message) {
             description = error.message;
         }
@@ -173,7 +171,7 @@ function RegisterPageContent() {
                 disabled={isLoading}
               />
               <p className="text-xs text-muted-foreground">
-                Password must be at least 6 characters and include an uppercase letter, a lowercase letter, a number, and a special character.
+                Password must be at least 6 characters long.
               </p>
             </div>
             <Button type="submit" className="w-full" disabled={isLoading}>

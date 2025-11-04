@@ -324,6 +324,24 @@ export default function FisherfolkRegisterDetailsPage({ ownerInfo, onBack, onReg
         });
         return;
     }
+
+    if (!values.avatarFile) {
+        toast({
+            variant: "destructive",
+            title: "Submission Failed",
+            description: "Please upload a photo of the fisherfolk.",
+        });
+        return;
+    }
+
+    if (photos.length === 0) {
+        toast({
+            variant: "destructive",
+            title: "Submission Failed",
+            description: "Please upload at least one photo of the gear or vessel.",
+        });
+        return;
+    }
     
     setIsSubmitting(true);
     
