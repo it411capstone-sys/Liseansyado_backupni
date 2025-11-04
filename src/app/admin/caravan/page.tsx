@@ -170,6 +170,8 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
             if (!querySnapshot.empty) {
                 const licenseDoc = querySnapshot.docs[0];
                 setIssuedLicense({id: licenseDoc.id, ...licenseDoc.data()} as License);
+            } else {
+                setIssuedLicense(null);
             }
         };
 
@@ -219,7 +221,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
         if (currentStep === 'license' && registration) {
             fetchLicenseAndTransition(registration);
         }
-    }, [currentStep, registration, issuedLicense]);
+    }, [currentStep, registration]);
 
     const handleNextRegStep = (values: any) => {
         setOwnerInfo(values);
@@ -370,12 +372,13 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
             await updateDoc(doc(db, "caravan", registration.id), { 
                 status: newStatus,
                 history: [...registration.history, { action: `Inspection ${isCompliant ? 'Passed' : 'Failed'}`, date: new Date().toISOString(), actor: inspectorName || userData.displayName }],
+                photos: [...(registration.photos || []), ...uploadedPhotos.map(p => p.url)]
             });
 
             await createAuditLog(user.uid, userData.displayName, isCompliant ? 'ADMIN_INSPECTION_COMPLETED' : 'ADMIN_INSPECTION_FLAGGED', registration.id, { notes: inspectorNotes });
             
             toast({ title: "Inspection Submitted", description: `Registration marked as ${newStatus}` });
-            setRegistration(prev => prev ? {...prev, status: newStatus} : null);
+            setRegistration(prev => prev ? {...prev, status: newStatus, photos: [...(prev.photos || []), ...uploadedPhotos.map(p => p.url)]} : null);
             
             if (isCompliant) {
                 setCurrentStep('pay');
@@ -672,7 +675,7 @@ function WorkflowDialog({ registration: initialRegistration, onOpenChange, open,
         </div>
     );
     const renderLicenseStep = () => {
-        if (isSubmitting || !issuedLicense) {
+        if (!issuedLicense) {
             return (
                 <div className="space-y-4 text-center p-8">
                     <Loader2 className="h-12 w-12 text-primary animate-spin mx-auto"/>
@@ -948,13 +951,7 @@ export default function AdminCaravanPage() {
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
-        <div className="flex items-center justify-between">
-            <div>
-                <h2 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-                    <Ship className="h-8 w-8"/> Caravan Registrations
-                </h2>
-                <p className="text-muted-foreground">On-site registration and licensing workflow.</p>
-            </div>
+        <div className="flex items-center justify-end">
             <Button onClick={handleOpenNewDialog}>
                 <PlusCircle className="mr-2 h-4 w-4"/> Create new gear/vessel registration
             </Button>
