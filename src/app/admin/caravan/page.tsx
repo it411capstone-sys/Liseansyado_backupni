@@ -963,16 +963,19 @@ export default function AdminCaravanPage() {
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
        <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <CardTitle>{t("Caravan Registrations")}</CardTitle>
             <CardDescription>{t("List of all registrations processed during caravan events.")}</CardDescription>
           </div>
-          <Button onClick={handleOpenNewDialog}>
+          <Button onClick={handleOpenNewDialog} className="hidden md:flex">
               <PlusCircle className="mr-2 h-4 w-4"/> Create new gear/vessel registration
           </Button>
         </CardHeader>
         <CardContent>
+            <Button onClick={handleOpenNewDialog} className="w-full md:hidden mb-4">
+              <PlusCircle className="mr-2 h-4 w-4"/> Create new gear/vessel registration
+            </Button>
             <div className="rounded-md border">
                 <Table>
                     <TableHeader>
@@ -1070,4 +1073,3 @@ export default function AdminCaravanPage() {
     </div>
   );
 }
-
